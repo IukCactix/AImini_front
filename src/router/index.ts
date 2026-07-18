@@ -11,12 +11,11 @@ const router = createRouter({
     { path: '/', redirect: '/calendar' },
     {
       path: '/', component: UserLayout, children: [
-        { path: 'goal', component: () => import('@/views/user/IntentView.vue'), meta: { title: 'U-001 自然语言输入' } },
+        { path: 'goal', component: () => import('@/views/user/IntentView.vue'), meta: { title: 'U-001 智能对话' } },
         { path: 'plan/:id?', component: () => import('@/views/user/PlanView.vue'), meta: { title: 'U-002/U-003 计划预览与确认' } },
         { path: 'calendar', component: () => import('@/views/user/CalendarView.vue'), meta: { title: 'U-004 任务日程看板' } },
         { path: 'progress', component: () => import('@/views/user/ProgressView.vue'), meta: { title: 'U-005 执行进度追踪' } },
         { path: 'tasks/:id', component: () => import('@/views/user/TaskDetailView.vue'), meta: { title: 'U-005 任务详情' } },
-        { path: 'query', component: () => import('@/views/user/QueryView.vue'), meta: { title: 'U-006 对话查询与任务操作' } },
         { path: 'reminders', component: () => import('@/views/user/RemindersView.vue'), meta: { title: 'U-007 提醒与通知' } },
         { path: 'reports', component: () => import('@/views/user/ReportsView.vue'), meta: { title: 'U-008 自动复盘' } },
         { path: 'profile', component: () => import('@/views/user/ProfileView.vue'), meta: { title: 'U-009 个人中心' } },

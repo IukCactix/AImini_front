@@ -1,13 +1,34 @@
 <template>
-  <div class="page">
-    <div class="page-header"><div><h1 class="page-title">U-006 对话查询与任务操作</h1><p class="page-subtitle">查询可直接返回；任何写操作只生成待确认提案。</p></div><el-button @click="newSession">新会话</el-button></div>
-    <div class="panel chat-list">
-      <div v-for="m in messages" :key="m.id" class="chat-bubble" :class="m.role">{{m.content}}</div>
-      <div v-if="running" class="chat-bubble assistant">{{streamText || stageMessage || '正在处理…'}}</div>
-      <el-empty v-if="!messages.length&&!running" description="例如：我本周完成了几个任务？或把第一个任务改到下午。" />
+  <div class="page chat-workspace">
+    <div class="page-header">
+      <div><div class="page-eyebrow">U-006 · ASK & CONFIRM</div><h1 class="page-title">对话查询</h1><p class="page-subtitle">查询可以直接返回；涉及写操作时，系统只生成待确认提案。</p></div>
+      <div class="page-actions"><el-button @click="newSession">新会话</el-button></div>
     </div>
-    <div v-if="proposal" class="panel conflict-warning"><div class="flex between center"><div><strong>待确认操作提案</strong><p>{{proposal.type}}</p></div><el-tag type="warning">{{proposal.risk_level}}</el-tag></div><el-descriptions :column="2" border><el-descriptions-item label="变更前"><pre>{{JSON.stringify(proposal.before,null,2)}}</pre></el-descriptions-item><el-descriptions-item label="变更后"><pre>{{JSON.stringify(proposal.after,null,2)}}</pre></el-descriptions-item></el-descriptions><div class="toolbar" style="margin-top:12px"><el-button type="primary" @click="executeProposal">确认执行</el-button><el-button @click="rejectProposal">拒绝</el-button></div></div>
-    <div class="panel"><el-input v-model="input" type="textarea" :rows="3" maxlength="2000" placeholder="输入查询或任务变更请求" @keydown.ctrl.enter="send"/><div class="flex between center" style="margin-top:10px"><span class="muted">Ctrl + Enter 发送</span><div><el-button v-if="running" @click="cancel">取消</el-button><el-button type="primary" :loading="running" @click="send">发送</el-button></div></div></div>
+
+    <section class="panel chat-list" aria-live="polite">
+      <div v-for="m in messages" :key="m.id" class="chat-message" :class="m.role">
+        <div class="chat-avatar" aria-hidden="true">{{m.role==='user'?'我':'AI'}}</div>
+        <div class="chat-bubble" :class="m.role">{{m.content}}</div>
+      </div>
+      <div v-if="running" class="chat-message assistant"><div class="chat-avatar" aria-hidden="true">AI</div><div class="chat-bubble assistant"><strong v-if="stageMessage" style="display:block;margin-bottom:4px">{{stageMessage}}</strong>{{streamText || '正在处理…'}}</div></div>
+      <el-empty v-if="!messages.length&&!running" description="例如：我本周完成了几个任务？或把第一个任务改到下午。" />
+    </section>
+
+    <section v-if="proposal" class="panel proposal-card conflict-warning">
+      <div class="panel-header">
+        <div><div class="flex center gap-8"><strong>待确认操作提案</strong><el-tag type="warning">{{proposal.risk_level}}</el-tag></div><p>{{proposal.type}}</p></div>
+      </div>
+      <div class="proposal-compare">
+        <div class="proposal-side"><span class="proposal-side__label">变更前</span><pre>{{JSON.stringify(proposal.before,null,2)}}</pre></div>
+        <div class="proposal-side"><span class="proposal-side__label">变更后</span><pre>{{JSON.stringify(proposal.after,null,2)}}</pre></div>
+      </div>
+      <div class="toolbar" style="margin-top:14px"><el-button type="primary" @click="executeProposal">确认执行</el-button><el-button @click="rejectProposal">拒绝提案</el-button></div>
+    </section>
+
+    <section class="panel chat-composer">
+      <el-input v-model="input" type="textarea" :rows="3" maxlength="2000" placeholder="输入查询或任务变更请求" @keydown.ctrl.enter="send"/>
+      <div class="composer-footer"><div class="composer-hint"><span class="keycap">Ctrl</span><span>+</span><span class="keycap">Enter</span><span>发送</span></div><div class="flex gap-8"><el-button v-if="running" @click="cancel">取消处理</el-button><el-button type="primary" :loading="running" @click="send">发送消息</el-button></div></div>
+    </section>
   </div>
 </template>
 <script setup lang="ts">

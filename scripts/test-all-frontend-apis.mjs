@@ -54,11 +54,17 @@ async function sseMessage(token, sessionId, message, intent_hint=null) {
   })
   pass(events.some(item=>item.name==='run.started'),'SSE 缺少 run.started')
   pass(events.some(item=>item.name==='run.completed'),'SSE 缺少 run.completed')
+  pass(events.some(item=>item.data.intent_hint),'SSE 缺少 intent_hint')
   return events
 }
 
 try {
   // 1. 认证全部接口
+  const registerName=`registered_${Date.now()}`
+  const registered=(await call('POST','/auth/register',{body:{username:registerName,password:'12345678',display_name:'注册测试用户',email:`${registerName}@example.com`,timezone:'Asia/Shanghai'}})).data
+  pass(registered.user.role==='USER' && registered.user.display_name==='注册测试用户' && Boolean(registered.access_token && registered.refresh_token),'注册接口应创建普通用户并自动登录')
+  const registeredMe=(await call('GET','/auth/me',{token:registered.access_token})).data
+  pass(registeredMe.id===registered.user.id && registeredMe.timezone==='Asia/Shanghai','注册后的访问令牌或用户信息错误')
   const alice = await login('alice')
   const admin = await login('admin')
   const root = await login('root')
@@ -92,12 +98,22 @@ try {
   const cancel=(await call('POST',`/agent/runs/${started.run_id}/cancel`,{token:alice.access_token})).data
   pass(cancel.status==='SUCCEEDED','已结束 Run 的取消应保持终态')
   await call('POST','/agent/feedback',{token:alice.access_token,body:{run_id:started.run_id,rating:'UP',comment:'测试通过'}})
+  const queryIntentEvents=await sseMessage(alice.access_token,session.id,'查询我现在有多少任务')
+  pass(queryIntentEvents.find(item=>item.name==='intent.parsed').data.intent_hint==='QUERY','QUERY intent_hint 分流错误')
+  const taskChangeIntentEvents=await sseMessage(alice.access_token,session.id,'把第一个任务调整到下午')
+  pass(taskChangeIntentEvents.find(item=>item.name==='intent.parsed').data.intent_hint==='TASK_CHANGE','TASK_CHANGE intent_hint 分流错误')
+  const reviewIntentEvents=await sseMessage(alice.access_token,session.id,'生成本周复盘')
+  pass(reviewIntentEvents.find(item=>item.name==='intent.parsed').data.intent_hint==='REVIEW','REVIEW intent_hint 分流错误')
+  const chatIntentEvents=await sseMessage(alice.access_token,session.id,'你好，聊聊今天的安排')
+  pass(chatIntentEvents.find(item=>item.name==='intent.parsed').data.intent_hint==='CHAT','CHAT intent_hint 分流错误')
 
   // 3. 计划草案全部接口
   let plan=(await call('GET',`/plans/${planReady.plan_id}`,{token:alice.access_token})).data
   pass(plan.status==='DRAFT' && plan.items.length===4,'计划草案响应不完整')
   const conflictId=plan.conflicts[0].id
+  plan.items[0].reminders[0].repeat_count=3
   plan=(await call('PATCH',`/plans/${plan.id}`,{token:alice.access_token,headers:{'If-Match':`"${plan.version}"`},body:{items:plan.items,conflict_resolutions:[{conflict_id:conflictId,resolution:'RESCHEDULED'}]}})).data
+  pass(plan.items[0].reminders[0].repeat_count===3,'计划任务重复提醒次数未保存')
   const validated=(await call('POST',`/plans/${plan.id}:validate`,{token:alice.access_token,headers:{'If-Match':`"${plan.version}"`}})).data
   pass(validated.status==='READY' && validated.content_hash.startsWith('sha256:'),'计划校验结果不完整')
   const idem=crypto.randomUUID()
@@ -107,6 +123,10 @@ try {
   pass(JSON.stringify(executedAgain)===JSON.stringify(executed),'相同幂等键应返回相同结果')
   const rejectEvents=await sseMessage(alice.access_token,session.id,'再生成一个备用计划','TASK_PLAN')
   const rejectPlanId=rejectEvents.find(item=>item.name==='plan.ready').data.payload.plan_id
+  let removablePlan=(await call('GET',`/plans/${rejectPlanId}`,{token:alice.access_token})).data
+  const conflictItemId=removablePlan.conflicts[0].plan_item_id
+  removablePlan=(await call('PATCH',`/plans/${rejectPlanId}`,{token:alice.access_token,headers:{'If-Match':`"${removablePlan.version}"`},body:{items:removablePlan.items.filter(item=>item.client_item_id!==conflictItemId),conflict_resolutions:[]}})).data
+  pass(removablePlan.items.length===3 && removablePlan.conflicts.length===0 && removablePlan.summary.task_count===3,'拒绝冲突项后应删除任务并清理冲突')
   const rejected=(await call('POST',`/plans/${rejectPlanId}:reject`,{token:alice.access_token,body:{reason:'测试放弃'}})).data
   pass(rejected.status==='REJECTED','计划放弃状态错误')
 
@@ -122,6 +142,8 @@ try {
   pass(got.title==='接口测试任务 A','任务详情字段错误')
   created=(await call('PATCH',`/tasks/${created.id}`,{token:alice.access_token,headers:{'If-Match':`"${created.version}"`},body:{title:'接口测试任务 A-更新',priority:'MEDIUM'}})).data
   created=(await call('PATCH',`/tasks/${created.id}/schedule`,{token:alice.access_token,headers:{'If-Match':`"${created.version}"`},body:{planned_start_at:addHoursForTest(12),planned_end_at:addHoursForTest(13)}})).data
+  created=(await call('PATCH',`/tasks/${created.id}/calendar`,{token:alice.access_token,headers:{'If-Match':`"${created.version}"`},body:{title:'接口测试任务 A-日历编辑',description:'日历统一编辑接口',priority:'LOW',planned_start_at:addHoursForTest(14),planned_end_at:addHoursForTest(15),deadline_at:addHoursForTest(16),estimated_minutes:60}})).data
+  pass(created.title.endsWith('日历编辑') && created.planned_start_at===addHoursForTest(14),'日程看板任务编辑接口错误')
   created=(await call('PATCH',`/tasks/${created.id}/progress`,{token:alice.access_token,headers:{'If-Match':`"${created.version}"`},body:{progress:40,actual_minutes:20}})).data
   pass(created.status==='IN_PROGRESS' && created.progress===40,'任务进度接口错误')
   const activities=(await call('GET',`/tasks/${created.id}/activities`,{token:alice.access_token})).data
@@ -156,17 +178,19 @@ try {
   pass(seedProposal.type==='UPDATE_TASK' && proposalRejected.status==='REJECTED','提案读取或拒绝错误')
 
   // 6. 提醒、通知、投递全部接口
+  const createOptions=(await call('GET','/reminders/create-options',{token:alice.access_token})).data
+  pass(Array.isArray(createOptions.tasks) && createOptions.tasks.every(task=>task.owner_id==='usr_alice' && task.status!=='CANCELLED'),'新建提醒任务下拉选项错误')
   const reminders=(await call('GET','/reminders',{token:alice.access_token})).data
   pass(reminders.items.length>=1,'提醒列表缺少预置数据')
   let reminder=(await call('POST','/reminders',{token:alice.access_token,headers:{'Idempotency-Key':crypto.randomUUID()},body:{task_id:'tsk_002',lead_minutes:15,channels:['IN_APP']}})).data
-  reminder=(await call('PATCH',`/reminders/${reminder.id}`,{token:alice.access_token,headers:{'If-Match':`"${reminder.version}"`},body:{lead_minutes:30,channels:['IN_APP','EMAIL']}})).data
-  pass(reminder.version===2 && reminder.channels.length===2,'提醒更新错误')
+  reminder=(await call('PATCH',`/reminders/${reminder.id}`,{token:alice.access_token,headers:{'If-Match':`"${reminder.version}"`},body:{lead_minutes:30,channels:['IN_APP']}})).data
+  pass(reminder.version===2 && reminder.channels.length===1 && reminder.channels[0]==='IN_APP','提醒更新错误')
   await call('DELETE',`/reminders/${reminder.id}`,{token:alice.access_token})
   const notifications=(await call('GET','/notifications',{token:alice.access_token})).data
   await call('POST',`/notifications/${notifications.items[0].id}:read`,{token:alice.access_token})
   const deliveries=(await call('GET','/notification-deliveries',{token:alice.access_token})).data
   const available=(await call('GET','/user/available-channels',{token:alice.access_token})).data
-  pass(deliveries.items.length>=1 && available.channels.length===3,'通知渠道或发送历史错误')
+  pass(deliveries.items.length>=1 && available.channels.length===2 && available.channels.every(item=>item.channel!=='EMAIL'),'通知渠道或发送历史错误')
 
   // 7. 报告、资料、偏好全部接口
   const generated=(await call('POST','/reports:generate',{token:alice.access_token,headers:{'Idempotency-Key':crypto.randomUUID()},body:{period:'WEEKLY',start_date:'2026-07-13',end_date:'2026-07-19'}})).data
@@ -231,11 +255,11 @@ try {
   pass(audits.items.length>=1 && auditExport.status==='PENDING' && Array.isArray(runDetail.events) && runExport.status==='PENDING','日志接口错误')
 
   const channels=(await call('GET','/admin/notification-channels',{token:root.access_token})).data
-  const channel=(await call('PATCH','/admin/notification-channels/EMAIL',{token:root.access_token,body:{enabled:true,app_id:'smtp.test.local',app_secret:'secret-1234'}})).data
-  const channelTest=(await call('POST','/admin/notification-channels/EMAIL:test',{token:root.access_token,body:{target:'usr_alice'}})).data
-  pass(channels.items.length===3 && channel.app_secret_masked.endsWith('1234') && channelTest.delivery_status==='SENT','通知渠道接口错误')
+  const channel=(await call('PATCH','/admin/notification-channels/WECHAT_OFFICIAL_ACCOUNT',{token:root.access_token,body:{enabled:true,app_id:'wx-test-app',app_secret:'secret-1234'}})).data
+  const channelTest=(await call('POST','/admin/notification-channels/WECHAT_OFFICIAL_ACCOUNT:test',{token:root.access_token,body:{target:'usr_alice'}})).data
+  pass(channels.items.length===2 && channel.app_secret_masked.endsWith('1234') && channelTest.delivery_status==='SENT','通知渠道接口错误')
   const templates=(await call('GET','/admin/message-templates',{token:root.access_token})).data
-  const template=(await call('POST','/admin/message-templates',{token:root.access_token,body:{channel:'EMAIL',scene:'TASK_REMINDER',subject:'测试模板',body:'测试内容'}})).data
+  const template=(await call('POST','/admin/message-templates',{token:root.access_token,body:{channel:'WECHAT_OFFICIAL_ACCOUNT',scene:'TASK_REMINDER',subject:'测试模板',body:'测试内容'}})).data
   const templateUpdated=(await call('PATCH',`/admin/message-templates/${template.id}`,{token:root.access_token,body:{subject:'测试模板-更新',status:'ENABLED'}})).data
   pass(templates.items.length>=1 && templateUpdated.subject.endsWith('更新'),'消息模板接口错误')
   const metrics=(await call('GET','/admin/metrics/summary?period=WEEKLY',{token:root.access_token})).data

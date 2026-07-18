@@ -41,6 +41,7 @@ export interface CursorQuery { cursor?: string; limit?: number; sort?: string }
 export interface DataScope { type: DataScopeType; org_ids?: string[] }
 export interface CurrentUser { id: string; display_name: string; role: RoleCode; permissions: string[]; data_scope?: DataScope; org_id?: string | null; timezone: string }
 export interface LoginData { access_token: string; expires_in: number; refresh_token: string; user: CurrentUser }
+export interface RegisterRequest { username: string; password: string; display_name: string; email?: string | null; timezone?: string | null }
 export interface WechatChallengeCreate { challenge_id: string; qr_code_url: string; expires_at: string }
 export interface WechatChallengeState { status: WechatChallengeStatus; expires_at: string }
 
@@ -53,6 +54,7 @@ export interface TaskQuery extends CursorQuery { status?: TaskStatus; overdue?: 
 export interface TaskCreateRequest { title: string; description?: string | null; priority?: Priority; visibility?: Visibility; planned_start_at?: string | null; planned_end_at?: string | null; deadline_at?: string | null; estimated_minutes?: number | null }
 export type TaskUpdateRequest = Partial<Pick<Task, 'title' | 'description' | 'priority' | 'visibility'>>
 export interface TaskScheduleRequest { planned_start_at: string; planned_end_at: string }
+export interface TaskCalendarUpdateRequest { title: string; description?: string | null; priority: Priority; planned_start_at: string | null; planned_end_at: string | null; deadline_at?: string | null; estimated_minutes?: number | null }
 export interface TaskProgressRequest { progress: number; actual_minutes?: number | null }
 export interface TaskPostponeRequest { new_planned_start_at: string; new_planned_end_at: string; reason: string }
 export interface BatchCommandResult { succeeded_ids: string[]; failed: Array<{ task_id: string; code: string }> }
@@ -61,7 +63,7 @@ export interface CalendarDay { date: string; task_count: number; overdue_count?:
 export interface CalendarData { view: CalendarView; range_start: string; range_end: string; days: CalendarDay[] }
 export interface DashboardOverview { total: number; pending: number; in_progress: number; done: number; overdue: number }
 
-export interface PlanReminderSuggestion { lead_minutes: number; channels: ReminderChannel[] }
+export interface PlanReminderSuggestion { lead_minutes: number; repeat_count?: number; channels: ReminderChannel[] }
 export interface PlanItem { client_item_id: string; title: string; description?: string | null; priority: Priority; planned_start_at: string; planned_end_at: string; deadline_at: string | null; estimated_minutes: number; dependency_client_item_ids: string[]; reminders: PlanReminderSuggestion[] }
 export interface ConflictSuggestion { start_at?: string; end_at?: string; reason: string }
 export interface PlanConflict { id: string; type: ConflictType; plan_item_id: string; conflict_resource_id: string | null; severity: ConflictSeverity; message: string; suggestions: ConflictSuggestion[]; resolution: ConflictResolution | null; ignore_reason: string | null }
@@ -80,8 +82,8 @@ export interface AgentSession { id: string; scene: AgentScene; status: SessionSt
 export interface AgentRun { run_id: string; session_id: string; status: AgentRunStatus; intent: IntentType | null; result: Record<string, unknown> | null; error: { code: string; message: string } | null; started_at: string | null; completed_at: string | null }
 export interface AgentSessionQuery extends CursorQuery { status?: SessionStatus }
 export interface AgentRunEventQuery extends CursorQuery { after_event_id?: string }
-export interface SseEvent<T = Record<string, unknown>> { event_id: string; run_id: string; session_id: string; sequence: number; occurred_at: string; payload: T }
-export interface StoredSseEvent<T = Record<string, unknown>> { event_id: string; event: string; sequence: number; occurred_at: string; payload: T }
+export interface SseEvent<T = Record<string, unknown>> { event_id: string; run_id: string; session_id: string; sequence: number; occurred_at: string; intent_hint?: IntentType | null; payload: T }
+export interface StoredSseEvent<T = Record<string, unknown>> { event_id: string; event: string; sequence: number; occurred_at: string; intent_hint?: IntentType | null; payload: T }
 export interface IntentParsedPayload { intent: IntentType; missing_fields: string[]; confidence_level: ConfidenceLevel; goal?: string; deadline_at?: string; priority?: Priority; subtask_count?: number }
 export interface ClarificationPayload { questions: string[] }
 export interface PlanReadyPayload { plan_id: string; version: number; summary: PlanSummary }
@@ -96,6 +98,7 @@ export interface DeliveryQuery extends CursorQuery { reminder_id?: string; statu
 export interface NotificationItem { id: string; type: NotificationType; title: string; content: string; related_type: RelatedResourceType | null; related_id: string | null; read_at: string | null; created_at: string }
 export interface NotificationDelivery { id: string; reminder_id: string; channel: ReminderChannel; status: DeliveryStatus; attempt_count: number; last_attempt_at: string | null; failure_reason: string | null }
 export interface AvailableChannel { channel: ReminderChannel; available: boolean; reason: string | null }
+export interface ReminderCreateOptions { tasks: Task[] }
 
 export interface ReportMetrics { completed_count: number; overdue_count: number; completion_rate: number; avg_actual_minutes: number | null }
 export interface Report { id: string; period: ReportPeriod; start_date: string; end_date: string; status: ReportStatus; metrics: ReportMetrics; summary_text?: string; created_at: string }

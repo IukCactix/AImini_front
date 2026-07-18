@@ -3,11 +3,10 @@
 | 模块 | 页面 | 真实接口 |
 |---|---|---|
 | 登录 | `/login` | `/auth/*`、微信 challenge |
-| U-001 | `/goal` | Agent Session + SSE |
+| U-001 智能对话 | `/goal` | Agent Session + SSE + ActionProposal |
 | U-002/U-003 | `/plan/:id` | Plan GET/PATCH/validate/execute/reject |
-| U-004 | `/calendar` | dashboard/calendar/tasks |
-| U-005 | `/progress`、`/tasks/:id` | progress/start/complete/postpone/activities |
-| U-006 | `/query` | Agent SSE + ActionProposal |
+| U-004 | `/calendar` | dashboard/calendar/tasks + `PATCH /tasks/{id}/calendar` |
+| U-005 | `/progress`、`/tasks/:id` | progress/start/complete/postpone |
 | U-007 | `/reminders` | reminders/notifications/deliveries/channels |
 | U-008 | `/reports` | reports:generate/list/detail |
 | U-009 | `/profile` | profile/preferences/password |

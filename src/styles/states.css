@@ -1,0 +1,13 @@
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.overdue-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--fp-color-danger-600); margin-right: 6px; box-shadow: 0 0 0 3px var(--fp-color-danger-100); }
+.permission-note { padding: 13px 14px; background: #fffaeb; border: 1px solid #f9e4a6; border-radius: 10px; color: var(--fp-color-warning-700); }
+.conflict-blocking,
+.conflict-warning { position: relative; overflow: hidden; }
+.conflict-blocking::before,
+.conflict-warning::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; }
+.conflict-blocking::before { background: var(--fp-color-danger-600); }
+.conflict-warning::before { background: var(--fp-color-warning-600); }
+.conflict-blocking { background: #fffafa; border-color: #f5d2cf; }
+.conflict-warning { background: #fffdf7; border-color: #f1dfac; }
+.readonly-banner,
+.freeze-banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid #d8e3fb; background: var(--fp-color-brand-50); border-radius: 10px; color: var(--fp-color-brand-700); margin-bottom: 14px; }

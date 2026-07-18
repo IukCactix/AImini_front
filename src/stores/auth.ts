@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi } from '@/api/auth'
 import { tokenStore } from '@/api/http'
-import type { CurrentUser } from '@/types'
+import type { CurrentUser, RegisterRequest } from '@/types'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<CurrentUser | null>(null)
@@ -17,6 +17,17 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     try {
       const data = await authApi.login({ username, password })
+      tokenStore.set(data.access_token, data.refresh_token)
+      user.value = data.user
+      initialized.value = true
+      return data.user
+    } finally { loading.value = false }
+  }
+
+  async function register(body: RegisterRequest) {
+    loading.value = true
+    try {
+      const data = await authApi.register(body)
       tokenStore.set(data.access_token, data.refresh_token)
       user.value = data.user
       initialized.value = true
@@ -58,5 +69,5 @@ export const useAuthStore = defineStore('auth', () => {
     initialized.value = true
   }
 
-  return { user, loading, initialized, authenticated, isAdmin, isSuperAdmin, login, loginByWechat, loadMe, logout }
+  return { user, loading, initialized, authenticated, isAdmin, isSuperAdmin, login, register, loginByWechat, loadMe, logout }
 })

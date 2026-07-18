@@ -101,7 +101,7 @@
 | 资料 | `GET/PATCH /user/profile` |
 | 偏好 | `GET/PUT /user/preferences` |
 
-渠道枚举：`IN_APP / WECHAT_OFFICIAL_ACCOUNT / EMAIL`。首版提醒只支持单次规则。
+当前前端可选渠道：`IN_APP / WECHAT_OFFICIAL_ACCOUNT`。`EMAIL` 仅作为历史兼容枚举保留，不在任何页面提供选择。
 
 ## 8. 管理端
 
@@ -151,3 +151,8 @@
 - `CONFLICT_NOT_RESOLVED`：定位冲突并处理。
 - `SUPER_ADMIN_SINGLETON_VIOLATION`：禁止破坏唯一超管。
 - `ALGORITHM_UNAVAILABLE / ALGORITHM_TIMEOUT`：保留用户输入并提供手工创建入口。
+
+
+## U-007 新建提醒初始化
+
+- `GET /api/v1/reminders/create-options`：返回当前用户全部未删除任务，用于任务名称下拉框。

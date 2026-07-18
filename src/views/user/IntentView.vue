@@ -1,38 +1,365 @@
 <template>
-  <div class="page">
-    <div class="page-header"><div><h1 class="page-title">U-001 自然语言输入与意图识别</h1><p class="page-subtitle">最多 2,000 字；前端仅通过 Java 后端 SSE 获取 AI 结果。</p></div></div>
-    <div class="panel">
-      <el-input v-model="text" type="textarea" :rows="6" maxlength="2000" show-word-limit placeholder="描述你的目标，AI 帮你拆解安排……" :disabled="running" @keydown.ctrl.enter="send" />
-      <div class="flex between center" style="margin-top:12px"><span class="muted">Ctrl + Enter 发送；算法不可用时可转为手工创建任务。</span><div class="flex gap-8"><el-button v-if="running" @click="cancel">取消</el-button><el-button type="primary" :loading="running" :disabled="!text.trim()" @click="send">开始理解</el-button></div></div>
+  <div class="page goal-shell goal-intro">
+    <div class="page-header">
+      <div>
+        <div class="page-eyebrow">U-001 · INTELLIGENT DIALOGUE</div>
+        <h1 class="page-title">智能对话</h1>
+        <p class="page-subtitle">直接描述目标、查询或调整需求；系统根据后端返回的意图类型继续对话、生成计划或进入自动复盘。</p>
+      </div>
     </div>
-    <div v-if="stageMessage || streamText" class="panel"><strong>{{ stageMessage }}</strong><div v-if="streamText" class="stream-text" style="margin-top:10px">{{ streamText }}</div></div>
-    <div v-if="intent" class="panel">
-      <div class="flex between center"><h3>结构化识别结果</h3><el-tag :type="intent.confidence_level==='LOW'?'danger':intent.confidence_level==='MEDIUM'?'warning':'success'">{{ intent.confidence_level || '未提供置信度' }}</el-tag></div>
-      <el-descriptions :column="2" border>
-        <el-descriptions-item label="意图">{{ intent.intent }}</el-descriptions-item><el-descriptions-item label="目标">{{ intent.goal || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="截止时间">{{ fmtDateTime(intent.deadline_at) }}</el-descriptions-item><el-descriptions-item label="优先级">{{ intent.priority || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="预计子任务数">{{ intent.subtask_count ?? '-' }}</el-descriptions-item><el-descriptions-item label="缺失字段">{{ intent.missing_fields?.join('、') || '无' }}</el-descriptions-item>
-      </el-descriptions>
-    </div>
-    <div v-if="questions.length" class="panel">
-      <h3>还需要补充</h3><p class="muted">缺少必要字段时必须追问，不能直接创建业务数据。</p>
-      <el-button v-for="q in questions" :key="q" style="margin:4px" @click="fillQuestion(q)">{{ q }}</el-button>
-    </div>
+
+    <section v-if="conversation.length" class="conversation-panel" aria-label="当前会话">
+      <div v-for="message in conversation" :key="message.id" class="conversation-message" :class="`is-${message.role}`">
+        <div class="message-role">{{ message.role === 'user' ? '你' : 'FlowPilot' }}</div>
+        <div class="message-body">{{ message.text }}</div>
+      </div>
+    </section>
+
+    <section class="composer-card" aria-label="智能对话输入">
+      <el-input
+        v-model="text"
+        type="textarea"
+        :rows="5"
+        maxlength="2000"
+        show-word-limit
+        placeholder="例如：下周五前完成季度汇报；查询本周任务；把评审改到周五；生成本周复盘……"
+        :disabled="running"
+        @keydown.ctrl.enter="send"
+      />
+      <div class="composer-footer">
+        <div class="composer-hint"><span class="keycap">Ctrl</span><span>+</span><span class="keycap">Enter</span><span>发送</span></div>
+        <div class="flex gap-8">
+          <el-button v-if="running" @click="cancel">取消处理</el-button>
+          <el-button type="primary" :loading="running" :disabled="!text.trim()" @click="send">开始理解</el-button>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="stageMessage || streamText" class="panel ai-run-card" aria-live="polite">
+      <div class="ai-orb" aria-hidden="true">AI</div>
+      <div class="ai-run-content">
+        <div class="flex center gap-8">
+          <h3>{{ stageMessage || '正在处理' }}</h3>
+          <el-tag v-if="detectedIntent" size="small">{{ intentLabel(detectedIntent) }}</el-tag>
+        </div>
+        <p class="muted">意图与最终结果均以后端 SSE 返回为准。</p>
+        <div v-if="streamText" class="stream-text">{{ streamText }}</div>
+      </div>
+      <el-button v-if="running" text @click="cancel">取消处理</el-button>
+    </section>
+
+    <section v-if="questions.length" class="panel conflict-warning">
+      <div class="panel-header"><div><h3>还需要补充</h3><p>缺少必要字段时，继续在当前会话补充信息。</p></div><el-tag type="warning">待补充</el-tag></div>
+      <div class="suggestion-list"><el-button v-for="question in questions" :key="question" plain @click="fillQuestion(question)">{{ question }}</el-button></div>
+    </section>
+
+    <section v-if="proposal" class="panel proposal-card conflict-warning">
+      <div class="panel-header">
+        <div><div class="flex center gap-8"><strong>待确认任务变更</strong><el-tag type="warning">{{ proposal.risk_level }}</el-tag></div><p>{{ proposal.type }}</p></div>
+      </div>
+      <div class="proposal-compare">
+        <div class="proposal-side"><span class="proposal-side__label">变更前</span><pre>{{ JSON.stringify(proposal.before, null, 2) }}</pre></div>
+        <div class="proposal-side"><span class="proposal-side__label">变更后</span><pre>{{ JSON.stringify(proposal.after, null, 2) }}</pre></div>
+      </div>
+      <div class="toolbar" style="margin-top:14px"><el-button type="primary" @click="executeProposal">确认执行</el-button><el-button @click="rejectProposal">拒绝提案</el-button></div>
+    </section>
+
     <el-alert v-if="errorMessage" type="error" :closable="false" :title="errorMessage" show-icon />
+
+    <el-dialog v-model="planVisible" title="编辑 AI 计划草案" width="min(1100px, calc(100vw - 32px))" class="plan-draft-dialog" :close-on-click-modal="false">
+      <template v-if="planDraft">
+        <el-alert type="info" :closable="false" title="这里只编辑后端已经生成的计划草案。确认后先保存编辑结果，再进入计划预览与确认。" />
+
+        <div class="draft-summary-grid">
+          <div class="draft-summary"><span>计划时间</span><strong>{{ draftTimeRange }}</strong></div>
+          <div class="draft-summary"><span>子任务数量</span><strong>{{ planDraft.items.length }}</strong></div>
+          <div class="draft-summary"><span>整体优先级</span><strong>{{ draftPriority }}</strong></div>
+          <div class="draft-summary" :class="{ 'has-conflict': unresolvedDraftConflicts > 0 }"><span>待处理冲突</span><strong>{{ unresolvedDraftConflicts }}</strong></div>
+        </div>
+
+        <section class="draft-section">
+          <div class="draft-section__head"><div><h3>子任务编排</h3><p>名称、优先级、时间和预计耗时均可直接修改。</p></div></div>
+          <div v-if="planDraft.items.length" class="draft-task-list">
+            <article v-for="(item, index) in planDraft.items" :key="item.client_item_id" class="draft-task-card">
+              <div class="draft-task-index">{{ String(index + 1).padStart(2, '0') }}</div>
+              <div class="draft-task-fields">
+                <el-form label-position="top">
+                  <div class="draft-form-grid">
+                    <el-form-item label="子任务名称" class="draft-field-title"><el-input v-model="item.title" /></el-form-item>
+                    <el-form-item label="优先级"><el-select v-model="item.priority"><el-option value="HIGH" label="高"/><el-option value="MEDIUM" label="中"/><el-option value="LOW" label="低"/></el-select></el-form-item>
+                    <el-form-item label="开始时间"><el-date-picker v-model="item.planned_start_at" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" /></el-form-item>
+                    <el-form-item label="结束时间"><el-date-picker v-model="item.planned_end_at" type="datetime" value-format="YYYY-MM-DDTHH:mm:ssZ" /></el-form-item>
+                    <el-form-item label="预计分钟"><el-input-number v-model="item.estimated_minutes" :min="5" :step="5" /></el-form-item>
+                  </div>
+                </el-form>
+              </div>
+              <el-button link type="danger" @click="removeDraftItem(item.client_item_id)">删除此项</el-button>
+            </article>
+          </div>
+          <el-empty v-else description="计划中已没有可编排的子任务" />
+        </section>
+
+        <section class="draft-section">
+          <div class="draft-section__head"><div><h3>冲突项</h3><p>采纳会应用后端建议；拒绝会删除对应子任务，不再编排该项。</p></div><el-tag :type="unresolvedDraftConflicts ? 'warning' : 'success'">{{ unresolvedDraftConflicts ? `待处理 ${unresolvedDraftConflicts} 项` : '已处理' }}</el-tag></div>
+          <el-empty v-if="!planDraft.conflicts.length" description="当前草案没有冲突" />
+          <article v-for="conflict in planDraft.conflicts" :key="conflict.id" class="draft-conflict" :class="conflict.severity === 'BLOCKING' ? 'is-blocking' : 'is-warning'">
+            <div class="draft-conflict__content">
+              <div class="flex center gap-8"><el-tag :type="conflict.severity==='BLOCKING'?'danger':'warning'">{{ conflict.severity==='BLOCKING'?'必须处理':'建议处理' }}</el-tag><strong>{{ conflict.message }}</strong></div>
+              <p>{{ conflict.suggestions[0]?.reason || '后端未提供可采纳建议' }}</p>
+              <small>关联子任务：{{ draftItemTitle(conflict.plan_item_id) }}</small>
+            </div>
+            <div class="draft-conflict__actions">
+              <el-tag v-if="conflict.resolution" type="success">已采纳</el-tag>
+              <template v-else>
+                <el-button type="success" plain :disabled="!conflict.suggestions.length" @click="acceptDraftConflict(conflict)">采纳建议</el-button>
+                <el-button type="danger" plain @click="rejectDraftConflict(conflict)">拒绝并删除此项</el-button>
+              </template>
+            </div>
+          </article>
+        </section>
+      </template>
+      <el-skeleton v-else :rows="8" animated />
+      <template #footer>
+        <el-button @click="planVisible=false">稍后处理</el-button>
+        <el-button type="primary" :loading="planSaving" :disabled="!planDraft?.items.length || unresolvedDraftConflicts > 0" @click="confirmDraft">保存并进入计划确认</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
+
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { agentApi, streamAgentMessage } from '@/api/agent'
+import { plansApi } from '@/api/plans'
+import { proposalsApi } from '@/api/proposals'
 import { useWorkspaceStore } from '@/stores/workspace'
-import type { ClarificationPayload, IntentParsedPayload, PlanReadyPayload, RunFailedPayload } from '@/types'
-import { fmtDateTime } from '@/utils/format'
-const router=useRouter();const ws=useWorkspaceStore();const text=ref(ws.originalText||'');const running=ref(false);const stageMessage=ref('');const streamText=ref('');const intent=ref<IntentParsedPayload|null>(ws.intent);const questions=ref<string[]>([]);const errorMessage=ref('');let controller:AbortController|null=null
-async function ensureSession(){if(!ws.activeSession)ws.activeSession=await agentApi.createSession();return ws.activeSession}
-async function send(){if(!navigator.onLine)return ElMessage.error('当前离线，请恢复网络后重试');if(!text.value.trim())return;running.value=true;errorMessage.value='';streamText.value='';questions.value=[];stageMessage.value='正在连接后端 Agent 网关…';ws.originalText=text.value;controller=new AbortController()
- try{const session=await ensureSession();await streamAgentMessage(session.id,{message:text.value.trim(),client_message_id:crypto.randomUUID(),intent_hint:'TASK_PLAN'},{onEvent(name,event){ws.lastEventId=event.event_id;ws.activeRunId=event.run_id;if(name==='run.started')stageMessage.value='AI 已开始处理';else if(name==='run.status')stageMessage.value=String((event.payload as any).message||'正在处理');else if(name==='text.delta')streamText.value+=String((event.payload as any).delta||'');else if(name==='intent.parsed'){intent.value=event.payload as unknown as IntentParsedPayload;ws.intent=intent.value}else if(name==='clarification.required'){questions.value=(event.payload as unknown as ClarificationPayload).questions||[];stageMessage.value='需要补充必要信息'}else if(name==='plan.ready'){const p=event.payload as unknown as PlanReadyPayload;ws.activePlanId=p.plan_id;stageMessage.value='计划草案已由后端保存';router.push(`/plan/${p.plan_id}`)}else if(name==='run.failed'){const p=event.payload as unknown as RunFailedPayload;errorMessage.value=`${p.code}：${p.message}`}},onError(e){errorMessage.value=e instanceof Error?e.message:'SSE 连接异常'}},controller.signal,ws.lastEventId||undefined)}catch(e){if(!controller.signal.aborted)errorMessage.value=e instanceof Error?e.message:'请求失败'}finally{running.value=false}}
-async function cancel(){controller?.abort();if(ws.activeRunId)await agentApi.cancelRun(ws.activeRunId).catch(()=>undefined);running.value=false}
-function fillQuestion(q:string){text.value=`${ws.originalText}\n补充信息：${q} `}
+import type { ActionProposal, ActionProposedPayload, ClarificationPayload, IntentParsedPayload, IntentType, Plan, PlanConflict, PlanReadyPayload, RunFailedPayload, SseEvent } from '@/types'
+import { fmtDateTime, priorityText } from '@/utils/format'
+
+interface ConversationMessage { id:string; role:'user'|'assistant'; text:string }
+
+const router = useRouter()
+const ws = useWorkspaceStore()
+const text = ref(ws.originalText || '')
+const running = ref(false)
+const stageMessage = ref('')
+const streamText = ref('')
+const completionText = ref('')
+const detectedIntent = ref<IntentType | null>(null)
+const intent = ref<IntentParsedPayload | null>(ws.intent)
+const questions = ref<string[]>([])
+const errorMessage = ref('')
+const conversation = ref<ConversationMessage[]>([])
+const planVisible = ref(false)
+const planDraft = ref<Plan | null>(null)
+const planSaving = ref(false)
+const proposal = ref<ActionProposal | null>(null)
+let controller:AbortController | null = null
+
+const unresolvedDraftConflicts = computed(() => planDraft.value?.conflicts.filter(conflict => !conflict.resolution).length || 0)
+const draftTimeRange = computed(() => {
+  const items = planDraft.value?.items || []
+  if (!items.length) return '未设置'
+  const starts = items.map(item => Date.parse(item.planned_start_at)).filter(Number.isFinite)
+  const ends = items.map(item => Date.parse(item.planned_end_at)).filter(Number.isFinite)
+  if (!starts.length || !ends.length) return '未设置'
+  return `${fmtDateTime(new Date(Math.min(...starts)).toISOString())} 至 ${fmtDateTime(new Date(Math.max(...ends)).toISOString())}`
+})
+const draftPriority = computed(() => {
+  const priorities = (planDraft.value?.items.map(item => String(item.priority)) || [])
+  if (priorities.includes('HIGH')) return priorityText('HIGH')
+  if (priorities.includes('MEDIUM') || priorities.includes('MID')) return priorityText('MID')
+  if (priorities.includes('LOW')) return priorityText('LOW')
+  return '未设置'
+})
+
+async function ensureSession() {
+  if (!ws.activeSession) ws.activeSession = await agentApi.createSession()
+  return ws.activeSession
+}
+
+async function send() {
+  if (!navigator.onLine) return ElMessage.error('当前离线，请恢复网络后重试')
+  const message = text.value.trim()
+  if (!message) return
+  running.value = true
+  errorMessage.value = ''
+  streamText.value = ''
+  completionText.value = ''
+  questions.value = []
+  detectedIntent.value = null
+  intent.value = null
+  stageMessage.value = '正在连接后端 Agent 网关…'
+  ws.originalText = message
+  conversation.value.push({ id:crypto.randomUUID(), role:'user', text:message })
+  text.value = ''
+  const activeController = new AbortController()
+  controller = activeController
+
+  try {
+    const session = await ensureSession()
+    await streamAgentMessage(
+      session.id,
+      { message, client_message_id:crypto.randomUUID() },
+      {
+        onEvent(name, event) {
+          ws.lastEventId = event.event_id
+          ws.activeRunId = event.run_id
+          const hint = readIntentHint(event)
+          if (hint) detectedIntent.value = hint
+
+          if (name === 'run.started') stageMessage.value = 'AI 已开始处理'
+          else if (name === 'run.status') stageMessage.value = String((event.payload as any).message || '正在处理')
+          else if (name === 'text.delta') streamText.value += String((event.payload as any).delta || '')
+          else if (name === 'intent.parsed') handleIntentParsed(event.payload as unknown as IntentParsedPayload, hint)
+          else if (name === 'clarification.required') {
+            questions.value = (event.payload as unknown as ClarificationPayload).questions || []
+            stageMessage.value = '需要补充必要信息'
+          } else if (name === 'plan.ready') void openPlanDraft(event.payload as unknown as PlanReadyPayload)
+          else if (name === 'action.proposed') void openProposal(event.payload as unknown as ActionProposedPayload)
+          else if (name === 'report.ready') void router.push('/reports')
+          else if (name === 'run.completed') completionText.value = String((event.payload as any).final_message || '')
+          else if (name === 'run.failed') {
+            const payload = event.payload as unknown as RunFailedPayload
+            errorMessage.value = `${payload.code}：${payload.message}`
+          }
+        },
+        onError(error) { errorMessage.value = error instanceof Error ? error.message : 'SSE 连接异常' },
+      },
+      activeController.signal,
+      ws.lastEventId || undefined,
+    )
+  } catch (error) {
+    if (!activeController.signal.aborted) errorMessage.value = error instanceof Error ? error.message : '请求失败'
+  } finally {
+    const reply = streamText.value.trim() || completionText.value.trim()
+    if (reply && detectedIntent.value !== 'TASK_PLAN' && detectedIntent.value !== 'REVIEW') conversation.value.push({ id:crypto.randomUUID(), role:'assistant', text:reply })
+    running.value = false
+  }
+}
+
+function handleIntentParsed(payload:IntentParsedPayload, hint:IntentType | null) {
+  intent.value = payload
+  ws.intent = payload
+  const actual = hint || payload.intent
+  detectedIntent.value = actual
+  if (actual === 'TASK_PLAN') stageMessage.value = '正在生成可编辑的计划草案'
+  else if (actual === 'REVIEW') {
+    stageMessage.value = '正在进入自动复盘'
+    void router.push('/reports')
+  } else stageMessage.value = `${intentLabel(actual)} · 继续在当前会话处理`
+}
+
+function readIntentHint(event:SseEvent):IntentType | null {
+  const candidate = event.intent_hint ?? (event.payload as any)?.intent_hint ?? (event.payload as any)?.intent
+  return isIntentType(candidate) ? candidate : null
+}
+function isIntentType(value:unknown):value is IntentType { return ['TASK_PLAN','QUERY','TASK_CHANGE','REVIEW','CHAT'].includes(String(value)) }
+function intentLabel(value:IntentType) {
+  return ({ TASK_PLAN:'任务规划', QUERY:'信息查询', TASK_CHANGE:'任务变更', REVIEW:'自动复盘', CHAT:'普通对话' } as const)[value]
+}
+
+
+async function openProposal(payload:ActionProposedPayload) {
+  stageMessage.value = payload.summary || '已生成变更提案，请确认或拒绝'
+  proposal.value = await proposalsApi.get(payload.proposal_id)
+}
+async function executeProposal() {
+  if (!proposal.value) return
+  await ElMessageBox.confirm('确认后由后端执行，并再次校验目标任务版本。', '确认任务变更')
+  await proposalsApi.execute(proposal.value.id)
+  conversation.value.push({ id:crypto.randomUUID(), role:'assistant', text:'任务变更提案已执行。' })
+  proposal.value = null
+}
+async function rejectProposal() {
+  if (!proposal.value) return
+  await proposalsApi.reject(proposal.value.id, '用户拒绝')
+  conversation.value.push({ id:crypto.randomUUID(), role:'assistant', text:'已拒绝本次任务变更提案。' })
+  proposal.value = null
+}
+
+async function openPlanDraft(payload:PlanReadyPayload) {
+  if ((detectedIntent.value || intent.value?.intent) !== 'TASK_PLAN') return
+  ws.activePlanId = payload.plan_id
+  stageMessage.value = '计划草案已生成，请先编辑并处理冲突'
+  try {
+    planDraft.value = await plansApi.get(payload.plan_id)
+    ws.plan = planDraft.value
+    planVisible.value = true
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '计划草案加载失败'
+  }
+}
+function draftItemTitle(clientItemId:string) { return planDraft.value?.items.find(item => item.client_item_id === clientItemId)?.title || '该任务已删除' }
+function removeDraftItem(clientItemId:string) {
+  if (!planDraft.value) return
+  planDraft.value.items = planDraft.value.items.filter(item => item.client_item_id !== clientItemId)
+  planDraft.value.conflicts = planDraft.value.conflicts.filter(conflict => conflict.plan_item_id !== clientItemId)
+  refreshDraftSummary()
+}
+function acceptDraftConflict(conflict:PlanConflict) {
+  if (!planDraft.value) return
+  const suggestion = conflict.suggestions[0]
+  if (!suggestion) return ElMessage.warning('后端未提供可采纳建议')
+  if (suggestion.start_at && suggestion.end_at) {
+    planDraft.value.items = planDraft.value.items.map(item => item.client_item_id === conflict.plan_item_id ? { ...item, planned_start_at:suggestion.start_at!, planned_end_at:suggestion.end_at! } : item)
+  }
+  conflict.resolution = 'RESCHEDULED'
+  conflict.ignore_reason = null
+  ElMessage.success('已采纳冲突处理建议')
+}
+async function rejectDraftConflict(conflict:PlanConflict) {
+  await ElMessageBox.confirm(`拒绝后将删除子任务“${draftItemTitle(conflict.plan_item_id)}”，该项不会进入后续编排。`, '拒绝冲突项', { type:'warning', confirmButtonText:'拒绝并删除' })
+  removeDraftItem(conflict.plan_item_id)
+  ElMessage.success('已删除该冲突项')
+}
+function refreshDraftSummary() {
+  if (!planDraft.value) return
+  planDraft.value.summary = {
+    task_count:planDraft.value.items.length,
+    schedule_block_count:planDraft.value.items.length,
+    reminder_count:planDraft.value.items.reduce((total, item) => total + (item.reminders?.length || 0), 0),
+  }
+}
+function validateDraft() {
+  if (!planDraft.value?.items.length) return '至少保留一个子任务'
+  for (const item of planDraft.value.items) {
+    if (!item.title.trim()) return '子任务名称不能为空'
+    if (!item.planned_start_at || !item.planned_end_at || Date.parse(item.planned_end_at) <= Date.parse(item.planned_start_at)) return `“${item.title}”的结束时间必须晚于开始时间`
+  }
+  if (unresolvedDraftConflicts.value) return '请先采纳或拒绝全部冲突项'
+  return ''
+}
+async function confirmDraft() {
+  if (!planDraft.value) return
+  const validation = validateDraft()
+  if (validation) return ElMessage.warning(validation)
+  planSaving.value = true
+  try {
+    refreshDraftSummary()
+    const conflictResolutions = planDraft.value.conflicts.filter(conflict => conflict.resolution).map(conflict => ({ conflict_id:conflict.id, resolution:conflict.resolution!, ignore_reason:conflict.ignore_reason || undefined }))
+    const saved = await plansApi.update(planDraft.value.id, planDraft.value.version, { items:planDraft.value.items, conflict_resolutions:conflictResolutions })
+    ws.plan = saved
+    ws.activePlanId = saved.id
+    planVisible.value = false
+    await router.push(`/plan/${saved.id}`)
+  } finally {
+    planSaving.value = false
+  }
+}
+
+async function cancel() {
+  controller?.abort()
+  if (ws.activeRunId) await agentApi.cancelRun(ws.activeRunId).catch(() => undefined)
+  running.value = false
+}
+function fillQuestion(question:string) { text.value = `补充信息：${question} ` }
 </script>
+
+<style scoped>
+.conversation-panel{display:flex;flex-direction:column;gap:12px;margin-bottom:16px;padding:18px;border:1px solid var(--fp-color-border);border-radius:var(--fp-radius-card);background:var(--fp-color-surface)}.conversation-message{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:start}.message-role{padding-top:9px;color:var(--fp-color-text-muted);font-size:12px;font-weight:650}.message-body{max-width:820px;padding:10px 13px;border:1px solid var(--fp-color-border);border-radius:10px;background:var(--fp-color-surface-subtle);white-space:pre-wrap}.conversation-message.is-user .message-body{margin-left:auto;color:var(--fp-color-brand-700);background:var(--fp-color-brand-50);border-color:#dce6ff}.ai-run-content{min-width:0;flex:1}.ai-run-content h3{margin:0}.draft-summary-grid{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:10px;margin:16px 0}.draft-summary{min-width:0;padding:13px 14px;border:1px solid var(--fp-color-border);border-radius:10px;background:var(--fp-color-surface-subtle)}.draft-summary span,.draft-summary strong{display:block}.draft-summary span{color:var(--fp-color-text-muted);font-size:11px}.draft-summary strong{margin-top:4px;color:var(--fp-color-text-strong);font-size:14px}.draft-summary.has-conflict{border-color:#f7c96b;background:#fff8e7}.draft-section{margin-top:18px;padding-top:18px;border-top:1px solid var(--fp-color-border)}.draft-section__head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:12px}.draft-section__head h3{margin:0;color:var(--fp-color-text-strong)}.draft-section__head p{margin:3px 0 0;color:var(--fp-color-text-muted);font-size:12px}.draft-task-list{display:flex;flex-direction:column;gap:10px}.draft-task-card{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px;border:1px solid var(--fp-color-border);border-radius:10px;background:#fff}.draft-task-index{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--fp-color-brand-700);background:var(--fp-color-brand-100);font-family:var(--fp-font-mono);font-size:11px;font-weight:700}.draft-form-grid{display:grid;grid-template-columns:minmax(220px,2fr) 120px minmax(190px,1fr) minmax(190px,1fr) 130px;gap:10px}.draft-form-grid :deep(.el-form-item){margin-bottom:0}.draft-form-grid :deep(.el-date-editor),.draft-form-grid :deep(.el-select),.draft-form-grid :deep(.el-input-number){width:100%}.draft-conflict{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:10px;padding:14px;border:1px solid var(--fp-color-border);border-left-width:4px;border-radius:10px;background:#fff}.draft-conflict.is-blocking{border-left-color:var(--fp-color-danger-600);background:#fffafa}.draft-conflict.is-warning{border-left-color:#d98200;background:#fffdf8}.draft-conflict__content p{margin:8px 0 3px;color:var(--fp-color-text)}.draft-conflict__content small{color:var(--fp-color-text-muted)}.draft-conflict__actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+@media(max-width:1100px){.draft-summary-grid{grid-template-columns:repeat(2,1fr)}.draft-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.draft-field-title{grid-column:1/-1}}
+@media(max-width:767px){.conversation-message{grid-template-columns:1fr}.message-role{padding-top:0}.conversation-message.is-user .message-body{margin-left:0}.draft-summary-grid{grid-template-columns:1fr}.draft-task-card{grid-template-columns:30px minmax(0,1fr)}.draft-task-card>.el-button{grid-column:2;justify-self:start}.draft-form-grid{grid-template-columns:1fr}.draft-conflict{align-items:flex-start;flex-direction:column}.draft-conflict__actions{width:100%;flex-wrap:wrap}}
+</style>

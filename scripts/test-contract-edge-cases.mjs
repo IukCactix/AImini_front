@@ -120,6 +120,10 @@ try {
     headers: { 'If-Match': '"999"' },
     body: { title: '旧版本更新' },
   })
+  await expectError('PATCH', `/tasks/${task.id}/calendar`, 400, 'VALIDATION_ERROR', {
+    token: alice.access_token,
+    body: { title: '缺少 If-Match', priority: 'MEDIUM', planned_start_at: null, planned_end_at: null },
+  })
   await expectError('PATCH', `/tasks/${task.id}/progress`, 400, 'VALIDATION_ERROR', {
     token: alice.access_token,
     headers: { 'If-Match': `"${task.version}"` },
@@ -188,7 +192,7 @@ try {
   // 消息模板使用 path ID 更新
   const template = (await success('POST', '/admin/message-templates', {
     token: root.access_token,
-    body: { channel: 'EMAIL', scene: 'TASK_REMINDER', subject: '契约测试', body: '内容' },
+    body: { channel: 'IN_APP', scene: 'TASK_REMINDER', subject: '契约测试', body: '内容' },
   })).data
   const templateUpdated = (await success('PATCH', `/admin/message-templates/${template.id}`, {
     token: root.access_token,
