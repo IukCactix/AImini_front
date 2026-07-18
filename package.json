@@ -1,7 +1,7 @@
 {
-  "name": "flowpilot-frontend-node-mock-test",
+  "name": "flowpilot-frontend-node-mock-test-improved",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort",
@@ -10,8 +10,9 @@
     "test:api": "node scripts/test-all-frontend-apis.mjs",
     "typecheck": "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
     "build": "npm run typecheck && node node_modules/vite/bin/vite.js build",
-    "test:frontend": "npm run typecheck && npm run build && npm run test:api",
-    "preview": "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173"
+    "test:frontend": "npm run typecheck && npm run build && npm run test:api && npm run test:contract",
+    "preview": "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173",
+    "test:contract": "node scripts/test-contract-edge-cases.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

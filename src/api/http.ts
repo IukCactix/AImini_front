@@ -69,7 +69,9 @@ http.interceptors.response.use(
 )
 
 export async function request<T>(config: AxiosRequestConfig & { silent?: boolean }): Promise<T> {
-  const response = await http.request<ApiEnvelope<T>>(config)
+  const response = await http.request<ApiEnvelope<T> | undefined>(config)
+  if (response.status === 204) return undefined as T
+  if (!response.data || typeof response.data !== 'object' || !('data' in response.data)) throw new Error('后端响应不符合统一 ApiEnvelope 结构')
   return response.data.data
 }
 

@@ -244,7 +244,8 @@ try {
   pass(metrics.sample_size===128 && trends.points.length===7 && interventions.items.length>=1,'后台指标接口错误')
 
   // 唯一超管转移放在最后，避免影响其他超级管理员接口
-  await call('POST','/admin/super-admin:transfer',{token:root.access_token,headers:{'Idempotency-Key':crypto.randomUUID()},body:{target_admin_user_id:'usr_admin',current_password:'123456',reason:'自动测试'}})
+  const transfer=(await call('POST','/admin/super-admin:transfer',{token:root.access_token,headers:{'Idempotency-Key':crypto.randomUUID()},body:{target_admin_user_id:'usr_admin',current_password:'123456',reason:'自动测试'}})).data
+  pass(transfer.previous_super_admin_id==='usr_root' && transfer.new_super_admin_id==='usr_admin' && transfer.reauthentication_required===true,'超管转移返回结果不完整')
   await call('POST','/auth/logout',{token:alice.access_token})
 
   const missed=FRONTEND_ROUTE_IDS.filter(routeId=>!app.routeHits.has(routeId))
