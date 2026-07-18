@@ -1,0 +1,35 @@
+{
+  "name": "flowpilot-frontend-node-mock-test",
+  "private": true,
+  "version": "1.1.1",
+  "type": "module",
+  "scripts": {
+    "dev": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort",
+    "mock:server": "node mock-backend/server.mjs",
+    "dev:mock": "node scripts/dev-with-mock.mjs",
+    "test:api": "node scripts/test-all-frontend-apis.mjs",
+    "typecheck": "node node_modules/vue-tsc/bin/vue-tsc.js --noEmit",
+    "build": "npm run typecheck && node node_modules/vite/bin/vite.js build",
+    "test:frontend": "npm run typecheck && npm run build && npm run test:api",
+    "preview": "node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "@microsoft/fetch-event-source": "^2.0.1",
+    "axios": "^1.7.9",
+    "dayjs": "^1.11.13",
+    "dhtmlx-gantt": "^9.0.11",
+    "echarts": "^5.6.0",
+    "element-plus": "^2.9.7",
+    "pinia": "^2.3.1",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@vitejs/plugin-vue": "^5.2.3",
+    "typescript": "~5.7.3",
+    "vite": "^6.2.2",
+    "vue-tsc": "^2.2.8"
+  }
+}
