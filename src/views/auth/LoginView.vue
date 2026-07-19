@@ -11,20 +11,6 @@
           <div class="route-preview__item"><span class="route-preview__dot"></span><span>预览计划</span></div>
           <div class="route-preview__item"><span class="route-preview__dot"></span><span>确认执行</span></div>
         </div>
-        <div class="login-intelligence" aria-label="智能日程编排示意">
-          <div class="login-intelligence__head">
-            <span>今日智能编排</span>
-            <span class="login-intelligence__status">ENGINE READY</span>
-          </div>
-          <div class="login-intelligence__body">
-            <div class="login-intelligence__date"><div><strong>AI</strong><span>TODAY</span></div></div>
-            <div class="login-intelligence__timeline">
-              <div class="login-intelligence__task">09:30 · 项目需求梳理</div>
-              <div class="login-intelligence__task is-ai">AI 已预留 90 分钟深度工作时间</div>
-              <div class="login-intelligence__task">16:00 · 计划确认与复盘</div>
-            </div>
-          </div>
-        </div>
       </div>
       <div class="login-story__foot">时间优先 · 低噪音 · 每一步都有确认边界</div>
     </section>

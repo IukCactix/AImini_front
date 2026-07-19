@@ -1,7 +1,7 @@
 <template>
   <div class="page page-wide">
     <div class="page-header">
-      <div><div class="page-eyebrow">NOTIFICATION</div><h1 class="page-title">提醒与通知</h1></div>
+      <div><div class="page-eyebrow">U-007 · NOTIFICATION</div><h1 class="page-title">提醒与通知</h1><p class="page-subtitle">管理单次提醒、站内通知与发送历史；渠道可用性以后端返回为准。</p></div>
       <div class="page-actions"><el-button type="primary" :loading="createOptionsLoading" @click="openCreate">新建提醒</el-button></div>
     </div>
 
@@ -11,10 +11,10 @@
           <div class="panel-header"><div><h3>提醒规则</h3><p>提前时间和通知渠道会按任务计划触发。</p></div></div>
           <div style="overflow-x:auto"><el-table :data="reminders">
             <el-table-column label="任务" min-width="190"><template #default="scope"><div class="task-reference"><strong>{{ taskTitle(scope.row.task_id) }}</strong></div></template></el-table-column>
-            <el-table-column prop="lead_minutes" label="提前分钟" width="110"/>
+            <el-table-column label="提醒提前" width="130"><template #default="scope">{{ reminderLeadLabel(scope.row) }}</template></el-table-column>
             <el-table-column label="渠道" min-width="170"><template #default="scope"><el-tag v-for="channel in visibleReminderChannels(scope.row.channels)" :key="channel" style="margin:2px">{{ channelLabel(channel) }}</el-tag></template></el-table-column>
             <el-table-column label="状态" width="110"><template #default="scope">{{ reminderStatusText(scope.row.status) }}</template></el-table-column>
-            <el-table-column label="触发时间" width="180"><template #default="scope">{{ fmtDateTime(scope.row.trigger_at) }}</template></el-table-column>
+            <el-table-column label="提醒时间" width="180"><template #default="scope">{{ effectiveTriggerText(scope.row) }}</template></el-table-column>
             <el-table-column label="操作" width="130" fixed="right"><template #default="scope"><el-button link @click.stop="edit(scope.row)">编辑</el-button><el-button link type="danger" @click.stop="remove(scope.row)">取消</el-button></template></el-table-column>
           </el-table></div>
         </section>
@@ -58,7 +58,13 @@
           </el-select>
           <div v-if="!taskOptions.length" class="permission-note">当前账号暂无可创建提醒的未删除任务。</div>
         </el-form-item>
-        <el-form-item label="提前分钟"><el-select v-model="editing.lead_minutes" style="width:100%"><el-option :value="5" label="5 分钟"/><el-option :value="15" label="15 分钟"/><el-option :value="30" label="30 分钟"/><el-option :value="60" label="1 小时"/><el-option :value="1440" label="1 天"/></el-select></el-form-item>
+        <el-form-item label="提醒提前">
+          <div class="lead-editor">
+            <el-input-number v-model="editing.lead_value" :min="1" :max="editing.lead_unit === 'SECOND' ? 86400 : 10080" :step="1" :precision="0" controls-position="right"/>
+            <el-select v-model="editing.lead_unit" class="lead-unit-select"><el-option value="SECOND" label="秒"/><el-option value="MINUTE" label="分钟"/></el-select>
+          </div>
+          <div class="permission-note">秒级时间用于当前浏览器的站内弹窗；服务器接口仍按正整数分钟保存。</div>
+        </el-form-item>
         <el-form-item label="通知渠道">
           <el-checkbox-group v-model="editing.channels" class="channel-options">
             <el-checkbox v-for="channel in displayChannels" :key="channel.channel" :value="channel.channel" :disabled="!channel.available">{{ channelLabel(channel.channel) }}</el-checkbox>
@@ -76,6 +82,23 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { remindersApi } from '@/api/reminders'
 import type { AvailableChannel, DeliveryStatus, NotificationDelivery, NotificationItem, Reminder, ReminderChannel, ReminderStatus, Task } from '@/types'
 import { channelName, fmtDateTime, statusName } from '@/utils/format'
+import {
+  backendLeadMinutes,
+  effectiveReminderTriggerTime,
+  normalizeLeadValue,
+  preferenceFromReminder,
+  reminderLeadLabel,
+  removeReminderPopupPreference,
+  saveReminderPopupPreference,
+  type ReminderLeadUnit,
+} from '@/utils/reminder-popup'
+
+interface ReminderEditor extends Partial<Reminder> {
+  task_id: string
+  channels: ReminderChannel[]
+  lead_value: number
+  lead_unit: ReminderLeadUnit
+}
 
 const tab = ref('rules')
 const reminders = ref<Reminder[]>([])
@@ -86,7 +109,7 @@ const taskOptions = ref<Task[]>([])
 const createOptionsLoading = ref(false)
 const saving = ref(false)
 const visible = ref(false)
-const editing = ref<any>(null)
+const editing = ref<ReminderEditor | null>(null)
 
 const displayChannels = computed(() => channels.value.filter(item => item.channel !== 'EMAIL'))
 
@@ -112,7 +135,7 @@ async function openCreate() {
   createOptionsLoading.value = true
   try {
     await Promise.all([loadCreateOptions(), remindersApi.availableChannels().then(result => { channels.value = result.channels.filter(item => item.channel !== 'EMAIL') })])
-    editing.value = { task_id:taskOptions.value[0]?.id || '', lead_minutes:15, channels:['IN_APP'] as ReminderChannel[] }
+    editing.value = { task_id:taskOptions.value[0]?.id || '', lead_value:15, lead_unit:'MINUTE', channels:['IN_APP'] }
     visible.value = true
   } finally {
     createOptionsLoading.value = false
@@ -120,19 +143,32 @@ async function openCreate() {
 }
 async function edit(row:Reminder) {
   if (!taskOptions.value.length) await loadCreateOptions()
-  editing.value = structuredClone(toRaw(row))
-  editing.value.channels = visibleReminderChannels(editing.value.channels)
-  if (!editing.value.channels.length) editing.value.channels = ['IN_APP']
+  const cloned = structuredClone(toRaw(row)) as ReminderEditor
+  const preference = preferenceFromReminder(row)
+  cloned.lead_value = preference.value
+  cloned.lead_unit = preference.unit
+  cloned.channels = visibleReminderChannels(cloned.channels)
+  if (!cloned.channels.length) cloned.channels = ['IN_APP']
+  editing.value = cloned
   visible.value = true
 }
 async function save() {
   if (!editing.value?.task_id) return ElMessage.warning('请选择任务名称')
   const selectedChannels = visibleReminderChannels(editing.value.channels)
   if (!selectedChannels.length) return ElMessage.warning('至少选择一个可用通知渠道')
+  const leadUnit = editing.value.lead_unit
+  const leadValue = normalizeLeadValue(editing.value.lead_value, leadUnit)
+  const leadMinutes = backendLeadMinutes(leadValue, leadUnit)
   saving.value = true
   try {
-    if (editing.value.id) await remindersApi.update(editing.value.id, editing.value.version, { lead_minutes:editing.value.lead_minutes, channels:selectedChannels })
-    else await remindersApi.create({ task_id:editing.value.task_id, lead_minutes:editing.value.lead_minutes, channels:selectedChannels })
+    let saved:Reminder
+    if (editing.value.id && editing.value.version !== undefined) {
+      saved = await remindersApi.update(editing.value.id, editing.value.version, { lead_minutes:leadMinutes, channels:selectedChannels })
+    } else {
+      saved = await remindersApi.create({ task_id:editing.value.task_id, lead_minutes:leadMinutes, channels:selectedChannels })
+    }
+    if (selectedChannels.includes('IN_APP')) saveReminderPopupPreference(saved.id, leadValue, leadUnit)
+    else removeReminderPopupPreference(saved.id)
     visible.value = false
     await load()
     ElMessage.success(editing.value.id ? '提醒已更新' : '提醒已创建')
@@ -144,6 +180,7 @@ async function remove(row:Reminder) {
   await ElMessageBox.confirm('确认取消该提醒？取消后该条提醒规则将从列表中移除。', '取消提醒')
   await remindersApi.remove(row.id)
   reminders.value = reminders.value.filter(item => item.id !== row.id)
+  removeReminderPopupPreference(row.id)
   ElMessage.success('提醒已取消')
 }
 async function markRead(id:string) { await remindersApi.markRead(id); await load() }
@@ -153,10 +190,14 @@ function visibleReminderChannels(values:ReminderChannel[] = []) { return values.
 function reminderStatusText(value:ReminderStatus) { return ({ ACTIVE:'生效中', EXPIRED:'已过期', CANCELLED:'已取消' } as const)[value] }
 function deliveryStatusText(value:DeliveryStatus) { return ({ PENDING:'等待', SENDING:'发送中', SENT:'已发送', RETRYING:'重试中', DEGRADED:'已降级', FAILED:'发送失败', READ:'已读' } as const)[value] }
 function deliveryStatusType(value:DeliveryStatus) { return value === 'SENT' || value === 'READ' ? 'success' : value === 'FAILED' ? 'danger' : value === 'RETRYING' || value === 'DEGRADED' ? 'warning' : 'info' }
+function effectiveTriggerText(reminder:Reminder) {
+  const value = effectiveReminderTriggerTime(reminder)
+  return Number.isFinite(value) ? fmtDateTime(new Date(value).toISOString()) : '未设置'
+}
 
 onMounted(load)
 </script>
 
 <style scoped>
-.task-reference strong,.task-reference small{display:block}.task-reference strong{color:var(--fp-color-text-strong);font-size:13px}.task-reference small{margin-top:2px;color:var(--fp-color-text-muted);font-family:var(--fp-font-mono);font-size:10px}.task-option{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%}.task-option span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.task-option small{flex:0 0 auto;color:var(--fp-color-text-muted);font-family:var(--fp-font-mono);font-size:10px}.channel-options{display:flex;flex-wrap:wrap;gap:8px 18px}
+.task-reference strong,.task-reference small{display:block}.task-reference strong{color:var(--fp-color-text-strong);font-size:13px}.task-reference small{margin-top:2px;color:var(--fp-color-text-muted);font-family:var(--fp-font-mono);font-size:10px}.task-option{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%}.task-option span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.task-option small{flex:0 0 auto;color:var(--fp-color-text-muted);font-family:var(--fp-font-mono);font-size:10px}.channel-options{display:flex;flex-wrap:wrap;gap:8px 18px}.lead-editor{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px;width:100%}.lead-editor :deep(.el-input-number){width:100%}.lead-unit-select{width:110px}
 </style>

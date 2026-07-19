@@ -1,6 +1,6 @@
 <template>
   <div class="page page-wide admin-page">
-    <div class="page-header"><div><div class="page-eyebrow">DELIVERY</div><h1 class="page-title">通知渠道配置</h1></div></div>
+    <div class="page-header"><div><div class="page-eyebrow">A-004 · DELIVERY</div><h1 class="page-title">通知渠道配置</h1><p class="page-subtitle">管理站内信与微信公众号渠道和消息模板；敏感密钥只写入不回显。</p></div></div>
 
     <el-tabs>
       <el-tab-pane label="渠道" name="channels">
@@ -19,7 +19,7 @@
       <el-tab-pane label="消息模板" name="templates">
         <section class="panel">
           <div class="panel-header"><div><h3>消息模板</h3><p>模板变量保持原始值，编辑只作用于现有字段。</p></div><el-button type="primary" @click="openTemplate">新建模板</el-button></div>
-          <div style="overflow-x:auto"><el-table :data="templates"><el-table-column prop="scene" label="场景" min-width="160"/><el-table-column label="渠道" min-width="170"><template #default="s">{{ channelLabel(s.row.channel) }}</template></el-table-column><el-table-column prop="subject" label="主题" min-width="220"/><el-table-column prop="status" label="状态" width="110"/><el-table-column label="操作" width="90" fixed="right"><template #default="s"><el-button link @click="editTemplate(s.row)">编辑</el-button></template></el-table-column></el-table></div>
+          <div style="overflow-x:auto"><el-table :data="templates"><el-table-column prop="scene" label="场景" min-width="160"/><el-table-column label="渠道" min-width="170"><template #default="s">{{ channelLabel(s.row.channel) }}</template></el-table-column><el-table-column label="主题" min-width="260"><template #default="s"><el-tooltip :content="s.row.subject" placement="top"><span class="template-subject-preview">{{ templateSubjectPreview(s.row.subject) }}</span></el-tooltip></template></el-table-column><el-table-column prop="status" label="状态" width="110"/><el-table-column label="操作" width="90" fixed="right"><template #default="s"><el-button link @click="editTemplate(s.row)">编辑</el-button></template></el-table-column></el-table></div>
         </section>
       </el-tab-pane>
     </el-tabs>
@@ -31,7 +31,7 @@
     </el-dialog>
 
     <el-dialog v-model="templateVisible" title="消息模板" width="650px">
-      <el-form label-width="90px"><el-form-item label="渠道"><el-select v-model="templateForm.channel"><el-option value="IN_APP" label="站内信"/><el-option value="WECHAT_OFFICIAL_ACCOUNT" label="微信公众号"/></el-select></el-form-item><el-form-item label="场景"><el-input v-model="templateForm.scene"/></el-form-item><el-form-item label="主题"><el-input v-model="templateForm.subject"/></el-form-item><el-form-item label="正文"><el-input v-model="templateForm.body" class="mono-editor" type="textarea" :rows="7"/></el-form-item></el-form>
+      <el-form label-width="90px"><el-form-item label="渠道"><el-select v-model="templateForm.channel"><el-option value="IN_APP" label="站内信"/><el-option value="WECHAT_OFFICIAL_ACCOUNT" label="微信公众号"/></el-select></el-form-item><el-form-item label="场景"><el-input v-model="templateForm.scene"/></el-form-item><el-form-item label="主题模板"><el-input v-model="templateForm.subject"/><div class="template-help">列表会把模板变量显示成易读名称，保存时仍保留原始变量。</div></el-form-item><el-form-item label="正文"><el-input v-model="templateForm.body" class="mono-editor" type="textarea" :rows="7"/></el-form-item></el-form>
       <template #footer><el-button @click="templateVisible=false">取消</el-button><el-button type="primary" @click="saveTemplate">保存模板</el-button></template>
     </el-dialog>
   </div>
@@ -55,6 +55,10 @@ const editingTemplate=ref<MessageTemplate|null>(null)
 const templateForm=ref<any>({channel:'IN_APP',scene:'TASK_REMINDER',subject:'任务提醒：{{task_title}}',body:'您的任务将于 {{start_time}} 开始'})
 
 function channelLabel(value:ReminderChannel){return channelName[value]}
+function templateSubjectPreview(value:string){
+  const labels:Record<string,string>={task_title:'任务名称',start_time:'任务开始时间',end_time:'任务结束时间',deadline_at:'任务截止时间',reminder_time:'提醒时间'}
+  return String(value||'').replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,(_,key:string)=>labels[key]||`变量：${key}`)
+}
 
 async function load(){
   channels.value=(await adminApi.notificationChannels()).items.filter(item=>item.code!=='EMAIL')
@@ -69,3 +73,7 @@ async function saveTemplate(){if(editingTemplate.value)await adminApi.updateMess
 
 onMounted(load)
 </script>
+
+<style scoped>
+.template-subject-preview{display:inline-block;max-width:100%;overflow:hidden;color:var(--fp-color-text-strong);text-overflow:ellipsis;white-space:nowrap}.template-help{margin-top:6px;color:var(--fp-color-text-muted);font-size:11px;line-height:1.6}
+</style>

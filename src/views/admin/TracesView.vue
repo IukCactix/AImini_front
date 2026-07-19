@@ -1,7 +1,7 @@
 <template>
   <div class="page page-wide admin-page">
     <div class="page-header">
-      <div><div class="page-eyebrow">TRACE ROUTE</div><h1 class="page-title">全链路日志</h1></div>
+      <div><div class="page-eyebrow">A-003 · TRACE ROUTE</div><h1 class="page-title">全链路日志</h1><p class="page-subtitle">查看脱敏 Run 和后端重新编号后的事件，失败信息保持可诊断。</p></div>
       <div class="page-actions"><el-button @click="exportRuns">导出日志</el-button></div>
     </div>
 

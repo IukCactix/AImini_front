@@ -1,7 +1,7 @@
 <template>
   <div class="page page-wide admin-page">
     <div class="page-header">
-      <div><div class="page-eyebrow">OUTCOME</div><h1 class="page-title">效果评估</h1></div>
+      <div><div class="page-eyebrow">A-005 · OUTCOME</div><h1 class="page-title">效果评估</h1><p class="page-subtitle">结合样本量查看任务完成率、计划采纳率和 Agent 响应表现。</p></div>
       <div class="page-actions"><el-button @click="load">刷新指标</el-button></div>
     </div>
 

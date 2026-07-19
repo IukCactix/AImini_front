@@ -2,8 +2,9 @@
   <div class="page page-wide admin-page">
     <div class="page-header">
       <div>
-        <div class="page-eyebrow">ACCESS CONTROL</div>
+        <div class="page-eyebrow">A-001 · ACCESS CONTROL</div>
         <h1 class="page-title">用户与权限</h1>
+        <p class="page-subtitle">管理普通用户、管理员与审计记录；唯一超级管理员规则始终由后端约束。</p>
       </div>
     </div>
 
