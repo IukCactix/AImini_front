@@ -86,7 +86,7 @@ export interface SseEvent<T = Record<string, unknown>> { event_id: string; run_i
 export interface StoredSseEvent<T = Record<string, unknown>> { event_id: string; event: string; sequence: number; occurred_at: string; intent_hint?: IntentType | null; payload: T }
 export interface IntentParsedPayload { intent: IntentType; missing_fields: string[]; confidence_level: ConfidenceLevel; goal?: string; deadline_at?: string; priority?: Priority; subtask_count?: number }
 export interface ClarificationPayload { questions: string[] }
-export interface PlanReadyPayload { plan_id: string; version: number; summary: PlanSummary }
+export interface PlanReadyPayload { plan_id: string | null; version: number; summary: PlanSummary; items?: PlanItem[]; conflicts?: PlanConflict[] }
 export interface ActionProposedPayload { proposal_id: string; type: ProposalType; summary: string }
 export interface ReportReadyPayload { report_id: string }
 export interface RunFailedPayload { code: string; message: string; retryable: boolean }

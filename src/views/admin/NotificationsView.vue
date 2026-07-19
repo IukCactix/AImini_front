@@ -1,13 +1,13 @@
 <template>
   <div class="page page-wide admin-page">
-    <div class="page-header"><div><div class="page-eyebrow">A-004 · DELIVERY</div><h1 class="page-title">通知渠道配置</h1><p class="page-subtitle">管理站内信与微信公众号渠道和消息模板；敏感密钥只写入不回显。</p></div></div>
+    <div class="page-header"><div><div class="page-eyebrow">DELIVERY</div><h1 class="page-title">通知渠道配置</h1></div></div>
 
     <el-tabs>
       <el-tab-pane label="渠道" name="channels">
         <section class="panel">
           <div class="panel-header"><div><h3>通知渠道</h3><p>测试结果仅代表当前渠道调用，不等同于配置发布成功。</p></div></div>
           <div style="overflow-x:auto"><el-table :data="channels">
-            <el-table-column label="渠道" min-width="170"><template #default="s">{{ channelName[s.row.code] }}</template></el-table-column>
+            <el-table-column label="渠道" min-width="170"><template #default="s">{{ channelLabel(s.row.code) }}</template></el-table-column>
             <el-table-column prop="enabled" label="启用" width="90"/>
             <el-table-column prop="app_id" label="App ID" min-width="180"/>
             <el-table-column prop="app_secret_masked" label="密钥掩码" min-width="180" class-name="mono-cell"/>
@@ -19,7 +19,7 @@
       <el-tab-pane label="消息模板" name="templates">
         <section class="panel">
           <div class="panel-header"><div><h3>消息模板</h3><p>模板变量保持原始值，编辑只作用于现有字段。</p></div><el-button type="primary" @click="openTemplate">新建模板</el-button></div>
-          <div style="overflow-x:auto"><el-table :data="templates"><el-table-column prop="scene" label="场景" min-width="160"/><el-table-column label="渠道" min-width="170"><template #default="s">{{ channelName[s.row.channel] }}</template></el-table-column><el-table-column prop="subject" label="主题" min-width="220"/><el-table-column prop="status" label="状态" width="110"/><el-table-column label="操作" width="90" fixed="right"><template #default="s"><el-button link @click="editTemplate(s.row)">编辑</el-button></template></el-table-column></el-table></div>
+          <div style="overflow-x:auto"><el-table :data="templates"><el-table-column prop="scene" label="场景" min-width="160"/><el-table-column label="渠道" min-width="170"><template #default="s">{{ channelLabel(s.row.channel) }}</template></el-table-column><el-table-column prop="subject" label="主题" min-width="220"/><el-table-column prop="status" label="状态" width="110"/><el-table-column label="操作" width="90" fixed="right"><template #default="s"><el-button link @click="editTemplate(s.row)">编辑</el-button></template></el-table-column></el-table></div>
         </section>
       </el-tab-pane>
     </el-tabs>
@@ -53,6 +53,8 @@ const channelForm=ref<any>(null)
 const templateVisible=ref(false)
 const editingTemplate=ref<MessageTemplate|null>(null)
 const templateForm=ref<any>({channel:'IN_APP',scene:'TASK_REMINDER',subject:'任务提醒：{{task_title}}',body:'您的任务将于 {{start_time}} 开始'})
+
+function channelLabel(value:ReminderChannel){return channelName[value]}
 
 async function load(){
   channels.value=(await adminApi.notificationChannels()).items.filter(item=>item.code!=='EMAIL')

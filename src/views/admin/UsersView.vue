@@ -2,9 +2,8 @@
   <div class="page page-wide admin-page">
     <div class="page-header">
       <div>
-        <div class="page-eyebrow">A-001 · ACCESS CONTROL</div>
+        <div class="page-eyebrow">ACCESS CONTROL</div>
         <h1 class="page-title">用户与权限</h1>
-        <p class="page-subtitle">管理普通用户、管理员与审计记录；唯一超级管理员规则始终由后端约束。</p>
       </div>
     </div>
 
@@ -93,7 +92,6 @@
         <el-form-item label="用户名"><el-input v-model="userForm.username" /></el-form-item>
         <el-form-item label="初始密码"><el-input v-model="userForm.password" type="password" /></el-form-item>
         <el-form-item label="姓名"><el-input v-model="userForm.display_name" /></el-form-item>
-        <el-form-item label="组织 ID"><el-input v-model="userForm.org_id" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="userVisible=false">取消</el-button><el-button type="primary" @click="createUser">创建用户</el-button></template>
     </el-dialog>
@@ -133,7 +131,7 @@ const auditKeyword = ref('')
 const currentPage = ref(1)
 const pageSize = ref(10)
 const userVisible = ref(false)
-const userForm = ref({ username:'carol', password:'123456', display_name:'Carol', org_id:'org_dev' })
+const userForm = ref({ username:'carol', password:'123456', display_name:'Carol' })
 const scopeVisible = ref(false)
 const targetAdmin = ref<AdminAccount | null>(null)
 const scopeText = ref('')
@@ -174,7 +172,7 @@ async function loadActive() {
   else await loadAudit()
 }
 async function createUser() {
-  await adminApi.createUser({ ...userForm.value, org_id:userForm.value.org_id || null })
+  await adminApi.createUser({ ...userForm.value, org_id:null })
   userVisible.value = false
   await loadUsers()
 }

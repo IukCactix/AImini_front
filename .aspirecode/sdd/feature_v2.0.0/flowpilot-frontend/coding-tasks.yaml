@@ -1,0 +1,48 @@
+module: flowpilot-frontend
+module_name_en: flowpilot-frontend
+requirement_doc: FlowPilot-Frontend-SDD-v2.md
+sdd_dir: .aspirecode/sdd/feature_v2.0.0/flowpilot-frontend/
+coding_task:
+  story: FlowPilot 前端 v2.0 全量开发
+  scope: frontend
+  pages:
+    - /login（密码登录、账号注册、微信扫码三合一）
+    - /goal（U-001 智能对话：SSE 流式、意图分流、计划草案弹窗）
+    - /plan/:id?（U-002/U-003 计划预览与确认：子任务编辑、冲突处理、校验、执行、放弃）
+    - /calendar（U-004 日程看板：日/周/月视图、任务清单、手工创建/编辑任务、取消任务）
+    - /progress（U-005 执行进度：总览指标、任务明细、批量操作）
+    - /tasks/:id（U-005 任务详情：开始/更新进度/完成/延期/删除、操作轨迹）
+    - /reminders（U-007 提醒与通知：提醒规则、站内通知、发送历史）
+    - /reports（U-008 自动复盘：报告生成、列表、详情抽屉）
+    - /profile（U-009 个人中心：资料、偏好、密码修改）
+    - /admin/users（A-001 用户与权限）
+    - /admin/agents（A-002 Agent 配置）
+    - /admin/traces（A-003 全链路日志）
+    - /admin/notifications（A-004 通知渠道配置）
+    - /admin/metrics（A-005 效果评估）
+  estimated_tokens: 32000
+  description_hints:
+    sdd_references:
+      - api-contract.md: 第 2 章 通用约定（统一响应信封、请求头规则、游标分页）
+      - api-contract.md: 第 4 章 SSE 事件协议与断线恢复
+      - api-contract.md: 5.1 auth 模块
+      - api-contract.md: 5.2 agent 模块
+      - api-contract.md: 5.3 plans 模块
+      - api-contract.md: 5.4 proposals 模块
+      - api-contract.md: 5.5 tasks 模块（含 dashboard）
+      - api-contract.md: 5.6 reminders 模块
+      - api-contract.md: 5.7 reports 模块
+      - api-contract.md: 5.8 user 模块
+      - api-contract.md: 5.9 admin 模块
+      - spec.md: 第 2 章 功能需求
+      - spec.md: 第 3 章 前端整体架构
+      - spec.md: 第 4 章 页面、路由和模块划分
+      - spec.md: 第 5 章 核心组件设计
+      - spec.md: 第 6 章 状态管理和数据流
+      - data-model.md: 前端 TypeScript 类型与 Pinia 状态设计
+    key_points:
+      - 项目为 brownfield 存量项目，src/api/http.ts、src/types/index.ts、src/stores/auth.ts、src/stores/workspace.ts、src/router/index.ts 等已存在；修改既有文件需用户确认，新增功能优先新建文件/组件。
+      - 所有 API 封装以 src/types/index.ts 和 src/api/*.ts 既有实现为基础，新增或调整时保持与后端契约一致。
+      - 新增视图/组件优先在 src/views/{domain}/ 和 src/components/{domain}/ 下新建文件，不直接修改既有业务组件。
+      - 与既有布局/路由交互时，采用最小接入点改动（如新增子路由、新增菜单项），改动前需用户确认。
+      - 测试门禁：提交前执行 npm run typecheck、npm run build；涉及接口调用变更时执行 npm run test:api；涉及字段/边界规则变更时执行 npm run test:contract。

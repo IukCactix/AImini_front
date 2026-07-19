@@ -1,7 +1,7 @@
 <template>
   <div class="page page-wide">
     <div class="page-header">
-      <div><div class="page-eyebrow">U-007 · NOTIFICATION</div><h1 class="page-title">提醒与通知</h1><p class="page-subtitle">管理单次提醒、站内通知与发送历史；渠道可用性以后端返回为准。</p></div>
+      <div><div class="page-eyebrow">NOTIFICATION</div><h1 class="page-title">提醒与通知</h1></div>
       <div class="page-actions"><el-button type="primary" :loading="createOptionsLoading" @click="openCreate">新建提醒</el-button></div>
     </div>
 
@@ -10,7 +10,7 @@
         <section class="panel">
           <div class="panel-header"><div><h3>提醒规则</h3><p>提前时间和通知渠道会按任务计划触发。</p></div></div>
           <div style="overflow-x:auto"><el-table :data="reminders">
-            <el-table-column label="任务" min-width="190"><template #default="scope"><div class="task-reference"><strong>{{ taskTitle(scope.row.task_id) }}</strong><small>{{ scope.row.task_id }}</small></div></template></el-table-column>
+            <el-table-column label="任务" min-width="190"><template #default="scope"><div class="task-reference"><strong>{{ taskTitle(scope.row.task_id) }}</strong></div></template></el-table-column>
             <el-table-column prop="lead_minutes" label="提前分钟" width="110"/>
             <el-table-column label="渠道" min-width="170"><template #default="scope"><el-tag v-for="channel in visibleReminderChannels(scope.row.channels)" :key="channel" style="margin:2px">{{ channelLabel(channel) }}</el-tag></template></el-table-column>
             <el-table-column label="状态" width="110"><template #default="scope">{{ reminderStatusText(scope.row.status) }}</template></el-table-column>
@@ -98,7 +98,7 @@ async function load() {
     remindersApi.availableChannels(),
     remindersApi.createOptions(),
   ])
-  reminders.value = reminderResult.items
+  reminders.value = reminderResult.items.filter(item => item.status !== 'CANCELLED')
   notifications.value = notificationResult.items
   deliveries.value = deliveryResult.items.filter(item => item.channel !== 'EMAIL')
   channels.value = channelResult.channels.filter(item => item.channel !== 'EMAIL')
@@ -140,10 +140,15 @@ async function save() {
     saving.value = false
   }
 }
-async function remove(row:Reminder) { await ElMessageBox.confirm('确认取消该提醒？', '取消提醒'); await remindersApi.remove(row.id); await load() }
+async function remove(row:Reminder) {
+  await ElMessageBox.confirm('确认取消该提醒？取消后该条提醒规则将从列表中移除。', '取消提醒')
+  await remindersApi.remove(row.id)
+  reminders.value = reminders.value.filter(item => item.id !== row.id)
+  ElMessage.success('提醒已取消')
+}
 async function markRead(id:string) { await remindersApi.markRead(id); await load() }
 function channelLabel(value:ReminderChannel) { return channelName[value] }
-function taskTitle(taskId:string) { return taskOptions.value.find(task => task.id === taskId)?.title || '关联任务' }
+function taskTitle(taskId:string) { return taskOptions.value.find(task => task.id === taskId)?.title || taskId }
 function visibleReminderChannels(values:ReminderChannel[] = []) { return values.filter(channel => channel !== 'EMAIL') }
 function reminderStatusText(value:ReminderStatus) { return ({ ACTIVE:'生效中', EXPIRED:'已过期', CANCELLED:'已取消' } as const)[value] }
 function deliveryStatusText(value:DeliveryStatus) { return ({ PENDING:'等待', SENDING:'发送中', SENT:'已发送', RETRYING:'重试中', DEGRADED:'已降级', FAILED:'发送失败', READ:'已读' } as const)[value] }

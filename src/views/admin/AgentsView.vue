@@ -1,6 +1,6 @@
 <template>
   <div class="page page-wide admin-page">
-    <div class="page-header"><div><div class="page-eyebrow">A-002 · AGENT CONTROL</div><h1 class="page-title">Agent 配置</h1><p class="page-subtitle">管理 Agent、Prompt、工具和策略版本；测试、保存与发布保持清晰边界。</p></div></div>
+    <div class="page-header"><div><div class="page-eyebrow">AGENT CONTROL</div><h1 class="page-title">Agent 配置</h1></div></div>
 
     <el-tabs v-model="tab">
       <el-tab-pane label="Agent" name="agents">

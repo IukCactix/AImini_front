@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <div class="page-header">
-      <div><div class="page-eyebrow">U-008 · REVIEW</div><h1 class="page-title">自动复盘</h1><p class="page-subtitle">事实指标由后端计算，AI 只负责生成便于理解的文字总结。</p></div>
+      <div><div class="page-eyebrow">REVIEW</div><h1 class="page-title">自动复盘</h1></div>
     </div>
 
     <section class="panel">

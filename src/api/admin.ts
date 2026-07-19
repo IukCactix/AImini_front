@@ -1,11 +1,12 @@
 import { idempotencyHeaders, request } from './http'
+import { createClientId } from '@/utils/client-id'
 import type { AdminAccount, AdminAgent, AdminAgentRun, AdminListQuery, AdminUser, AgentRunDetail, AgentRunQuery, AgentTool, AuditLog, AuditLogQuery, CursorPage, ExportJob, InterventionQuery, InterventionRecord, MessageTemplate, MessageTemplateQuery, MetricsSummary, MetricsSummaryQuery, MetricsTrendPoint, NotificationChannelConfig, OrganizationNode, PromptQuery, PromptTemplate, PromptVersion, ReminderChannel, RoleCode, RoleDefinition, Strategy, SuperAdminTransferResult } from '@/types'
 export const adminApi = {
   admins:(params?:AdminListQuery)=>request<CursorPage<AdminAccount>>({method:'GET',url:'/admin/admins',params}),
-  promoteAdmin:(body:{user_id:string;org_ids:string[]},key=crypto.randomUUID())=>request<AdminAccount>({method:'POST',url:'/admin/admins',data:body,headers:idempotencyHeaders(key)}),
+  promoteAdmin:(body:{user_id:string;org_ids:string[]},key=createClientId())=>request<AdminAccount>({method:'POST',url:'/admin/admins',data:body,headers:idempotencyHeaders(key)}),
   updateAdminScopes:(id:string,org_ids:string[])=>request<AdminAccount>({method:'PATCH',url:`/admin/admins/${id}/scopes`,data:{org_ids}}),
   demoteAdmin:(id:string)=>request<void>({method:'DELETE',url:`/admin/admins/${id}`}),
-  transferSuperAdmin:(body:{target_admin_user_id:string;current_password:string;reason:string},key=crypto.randomUUID())=>request<SuperAdminTransferResult>({method:'POST',url:'/admin/super-admin:transfer',data:body,headers:idempotencyHeaders(key)}),
+  transferSuperAdmin:(body:{target_admin_user_id:string;current_password:string;reason:string},key=createClientId())=>request<SuperAdminTransferResult>({method:'POST',url:'/admin/super-admin:transfer',data:body,headers:idempotencyHeaders(key)}),
   roles:()=>request<{roles:RoleDefinition[]}>({method:'GET',url:'/admin/roles'}),
   updateRolePermissions:(code:RoleCode,permissions:string[])=>request<RoleDefinition>({method:'PUT',url:`/admin/roles/${code}/permissions`,data:{permissions}}),
   users:(params?:AdminListQuery)=>request<CursorPage<AdminUser>>({method:'GET',url:'/admin/users',params}),

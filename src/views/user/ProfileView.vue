@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <div class="page-header"><div><div class="page-eyebrow">U-009 · SETTINGS</div><h1 class="page-title">个人中心</h1><p class="page-subtitle">管理个人资料、工作时间和通知偏好，保存后使用后端返回值更新界面。</p></div></div>
+    <div class="page-header"><div><div class="page-eyebrow">SETTINGS</div><h1 class="page-title">个人中心</h1></div></div>
 
     <el-tabs>
       <el-tab-pane label="个人资料">

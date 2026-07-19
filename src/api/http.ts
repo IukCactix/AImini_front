@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
+import { createClientId } from '@/utils/client-id'
 import type { ApiEnvelope, ApiErrorEnvelope } from '@/types'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
@@ -42,7 +43,7 @@ async function refreshAccessToken(): Promise<string> {
 http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = tokenStore.access()
   if (token) config.headers.Authorization = `Bearer ${token}`
-  if (!config.headers['X-Request-Id']) config.headers['X-Request-Id'] = crypto.randomUUID()
+  if (!config.headers['X-Request-Id']) config.headers['X-Request-Id'] = createClientId()
   return config
 })
 
@@ -71,11 +72,15 @@ http.interceptors.response.use(
 export async function request<T>(config: AxiosRequestConfig & { silent?: boolean }): Promise<T> {
   const response = await http.request<ApiEnvelope<T> | undefined>(config)
   if (response.status === 204) return undefined as T
+  const envelope = response.data as (ApiEnvelope<T> & { code?: string; message?: string }) | undefined
+  if (envelope && typeof envelope === 'object' && 'code' in envelope && envelope.code !== 'OK') {
+    throw new Error(envelope.message || `后端请求失败: ${envelope.code}`)
+  }
   if (!response.data || typeof response.data !== 'object' || !('data' in response.data)) throw new Error('后端响应不符合统一 ApiEnvelope 结构')
   return response.data.data
 }
 
-export function idempotencyHeaders(key = crypto.randomUUID()) {
+export function idempotencyHeaders(key = createClientId()) {
   return { 'Idempotency-Key': key }
 }
 

@@ -1,0 +1,547 @@
+version: "feature_v2.0.0"
+mode: "sdd-only"
+description: "FlowPilot 前端 SDD v2.0 生成任务（仅生成 SDD 与编码任务清单，不进入编码阶段）"
+status: completed
+metadata:
+  created_at: "2026-07-19T00:00:00+08:00"
+  project_root: "E:\AImini_5\flowpilot-frontend-node-mock-test\frontend"
+  project_type: "brownfield"
+  sdd_dir: ".aspirecode/sdd/feature_v2.0.0/flowpilot-frontend"
+  rules: ".aspirecode/sdd/rules.md"
+  frontend_rules: ".aspirecode/sdd/frontend-rules.md"
+  requirement_doc: "FlowPilot-Frontend-SDD-v2.md"
+  tech_stack:
+    - "Vue 3.5"
+    - "TypeScript 5.7"
+    - "Vite 6"
+    - "Vue Router 4.5"
+    - "Pinia 2.3"
+    - "Element Plus 2.9"
+    - "Axios 1.7"
+    - "dayjs 1.11"
+    - "ECharts 5.6"
+    - "@microsoft/fetch-event-source 2.0"
+tasks:
+  - id: T-INF-01
+    title: API 客户端与拦截器
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 api-contract.md 第 2 章、spec.md 第 3/6/7 章。
+      [编码] 在既有 src/api/http.ts 基础上，确保请求自动注入 Authorization、X-Request-Id；401 时若存在 refresh_token 能静默续期并重放原请求，且并发请求只触发一次刷新；非 silent 请求错误通过 ElMessage.error 展示后端 message；request<T>() 对非法信封结构主动抛错。
+      [存量保护] 修改 src/api/http.ts 需用户确认；若当前实现已满足，可标记为已完成。
+    files: []
+    dependencies: []
+    estimated_tokens: 2000
+  - id: T-INF-02
+    title: 路由与守卫
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 第 4.1/4.2 节。
+      [编码] 在既有 src/router/index.ts 基础上，确保未登录访问受保护路由跳转 /login 并携带 redirect；登录成功后能正确跳回 redirect 指定路径；非管理员访问 /admin/* 被重定向到 /calendar；任意未匹配路径重定向到 /calendar；保留既有隐藏专注模式（HIDDEN_MODE_KEY）行为。
+      [存量保护] 修改 src/router/index.ts 需用户确认；若当前实现已满足，可标记为已完成。
+    files: []
+    dependencies: []
+    estimated_tokens: 2000
+  - id: T-INF-03
+    title: Pinia auth store
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 data-model.md 第 3.1 节、spec.md 第 6.1 节。
+      [编码] 在既有 src/stores/auth.ts 基础上，确保 login/register/loginByWechat 成功后 user、双 Token 均被正确写入；logout 无论后端请求是否成功，本地 Token 与 user 均被清空；isAdmin/isSuperAdmin 计算属性对三种角色的判断结果与 RoleCode 定义一致。
+      [存量保护] 修改 src/stores/auth.ts 需用户确认；若当前实现已满足，可标记为已完成。
+    files: []
+    dependencies: []
+    estimated_tokens: 2000
+  - id: T-INF-04
+    title: Pinia workspace store
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 data-model.md 第 3.2 节、spec.md 第 6.1 节。
+      [编码] 在既有 src/stores/workspace.ts 基础上，确保刷新页面后 workspace 内容被重置（验证非持久化特性）；reset()/clearPlan() 能正确清空对应字段而不影响其他字段。
+      [存量保护] 修改 src/stores/workspace.ts 需用户确认；若当前实现已满足，可标记为已完成。
+    files: []
+    dependencies: []
+    estimated_tokens: 1500
+  - id: T-AUTH-01
+    title: 密码登录
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/4.1/B.1、api-contract.md 5.1。
+      [编码] 在既有 src/views/auth/LoginView.vue 基础上，确保用户名/密码为空时前端拦截并提示，不发起请求；登录成功后跳转至 redirect 或默认 /calendar；登录失败时展示后端返回的错误信息，不清空已输入的用户名。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-INF-02
+      - T-INF-03
+    estimated_tokens: 2000
+  - id: T-AUTH-02
+    title: 账号注册
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/4.1/B.1、api-contract.md 5.1。
+      [编码] 在既有 src/views/auth/LoginView.vue 基础上，确保用户名/展示名称长度校验（1–64）、密码长度校验（8–64）、两次密码一致性校验、邮箱格式校验（若填写）均在前端预校验拦截；提交 POST /auth/register，请求体字段与 RegisterRequest 完全一致；注册成功后自动使用返回的双 Token 登录并跳转；注册角色固定为 USER，前端不提供角色选择项。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-INF-02
+      - T-INF-03
+    estimated_tokens: 2000
+  - id: T-AUTH-03
+    title: 微信扫码登录
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 1.3/2.1/B.1、api-contract.md 5.1。
+      [编码] 在既有 src/views/auth/LoginView.vue 基础上，确保进入"微信扫码"标签页自动创建挑战并展示固定二维码图片；以 1800ms 间隔轮询挑战状态，状态变为 CONFIRMED/EXPIRED 时停止轮询；用户输入 6 位验证码并提交后调用验证接口完成登录；挑战初始化失败时提供"重新初始化扫码登录"按钮；生产环境改造点已记录。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-INF-02
+      - T-INF-03
+    estimated_tokens: 2500
+  - id: T-AUTH-04
+    title: 密码修改（U-009 内）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-009、api-contract.md 5.1。
+      [编码] 在 src/views/user/ProfileView.vue 中实现：新旧密码与确认密码的一致性在前端预校验；成功后清空表单三个字段并提示成功，不回显任何密码明文。
+    files: []
+    dependencies:
+      - T-AUTH-01
+      - T-U009-01
+    estimated_tokens: 1500
+  - id: T-U001-01
+    title: 会话与流式发送
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: portal
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-001、api-contract.md 5.2。
+      [编码] 在 src/views/user/IntentView.vue 中实现：首次发送消息时若无 activeSession 则先创建会话；SSE 连接建立后能正确处理 run.started/run.status/text.delta 并实时更新界面；网络异常或用户主动取消时能正确中止 AbortController 并调用 cancelRun。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-INF-03
+      - T-INF-04
+    estimated_tokens: 3000
+  - id: T-U001-02
+    title: 意图分流
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: portal
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-001、api-contract.md 5.2。
+      [编码] 在 src/views/user/IntentView.vue 中实现：intent.parsed 事件到达后按 intent_hint（优先）或 payload.intent（兜底）正确分流到"继续对话/生成计划草案/进入自动复盘"路径；非 TASK_PLAN/REVIEW 类型的最终回复会被追加进会话记录。
+    files: []
+    dependencies:
+      - T-U001-01
+    estimated_tokens: 2000
+  - id: T-U001-03
+    title: 待补充信息（clarification.required）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: portal
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-001、api-contract.md 5.2。
+      [编码] 在 src/views/user/IntentView.vue 中实现：展示的追问按钮点击后，能将问题文本正确填充到输入框（格式："补充信息：{question} "）。
+    files: []
+    dependencies:
+      - T-U001-01
+    estimated_tokens: 1500
+  - id: T-U001-04
+    title: 计划草案编辑弹窗
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: portal
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-001、api-contract.md 5.3。
+      [编码] 在 src/views/user/IntentView.vue 的计划草案编辑弹窗中实现：弹窗内可编辑子任务标题/优先级/开始结束时间/预计分钟；可删除子任务（同时联动删除关联冲突）；冲突项可"采纳建议"（回填时间并标记 RESCHEDULED）或"拒绝并删除此项"；保存前校验：至少保留一个子任务、标题非空、结束时间晚于开始时间、冲突必须全部处理。
+    files: []
+    dependencies:
+      - T-U001-01
+    estimated_tokens: 3500
+  - id: T-U001-05
+    title: 变更提案确认（action.proposed）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: portal
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-001、api-contract.md 5.4。
+      [编码] 在 src/views/user/IntentView.vue 中实现：展示变更前/变更后 JSON 对比与风险等级；"确认执行"前二次确认，确认后调用执行接口并追加会话记录；"拒绝提案"调用拒绝接口并追加会话记录。
+    files: []
+    dependencies:
+      - T-U001-01
+    estimated_tokens: 2500
+  - id: T-PLAN-01
+    title: 草案展示与阶段指示
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-002/U-003、api-contract.md 5.3。
+      [编码] 在 src/views/user/PlanView.vue 中实现：根据 plan.status 正确渲染四段式阶段进度条（草案/编辑/校验确认/执行结果）的完成态与当前态；非 DRAFT/FAILED 状态时进入只读态，隐藏/禁用编辑与保存入口。
+    files: []
+    dependencies:
+      - T-U001-04
+    estimated_tokens: 2000
+  - id: T-PLAN-02
+    title: 子任务与提醒编辑
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-002/U-003、api-contract.md 5.3。
+      [编码] 在 src/views/user/PlanView.vue 中实现：双击行或点击"编辑"打开子任务编辑弹窗，包含提醒时间/重复次数/提醒方式；提交前校验标题非空、结束晚于开始、至少选择一种提醒方式。
+    files: []
+    dependencies:
+      - T-PLAN-01
+    estimated_tokens: 2500
+  - id: T-PLAN-03
+    title: 保存/校验/执行/放弃
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-002/U-003、api-contract.md 5.3。
+      [编码] 在 src/views/user/PlanView.vue 中实现："保存草案"携带当前 version 调用 PATCH /plans/{id}，成功后用返回的完整 Plan 覆盖本地状态；"校验计划"先保存再调用 :validate，成功后合并校验结果（含新 content_hash）；仅当 status==='READY' 时展示"确认并执行"，点击后携带 version+content_hash+幂等键调用 :execute，成功后清空 workspace 计划上下文并跳转 /calendar；"放弃计划"二次确认后调用 :reject 并跳回 /goal。
+    files: []
+    dependencies:
+      - T-PLAN-02
+    estimated_tokens: 3000
+  - id: T-CAL-01
+    title: 视图切换与日期导航
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-004、api-contract.md 5.5。
+      [编码] 在 src/views/user/CalendarView.vue 中实现：日/周/月三种视图切换后正确重新拉取 dashboard/calendar；"上一时间段""下一时间段"按当前视图粒度正确推进日期；"今天"按钮能重置到当前日期。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2000
+  - id: T-CAL-02
+    title: 日历渲染（CalendarBoard）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 第 5.1 节、api-contract.md 5.5。
+      [编码] 在 src/components/user/CalendarBoard.vue 中实现：月视图周一起始网格正确、首尾空白单元格填充正确；日/周视图 00:00–24:00 时间轴渲染正确，任务按时间比例定位；跨日任务在相邻日期正确分段显示并带有"跨日/承接/延续"提示；点击任务事件正确跳转 /tasks/:id。
+    files: []
+    dependencies:
+      - T-CAL-01
+    estimated_tokens: 3500
+  - id: T-CAL-03
+    title: 任务清单筛选、手工创建与编辑
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-004、api-contract.md 5.5。
+      [编码] 在 src/views/user/CalendarView.vue 中实现：状态/优先级/是否逾期/关键词筛选条件正确传递给 tasksApi.list；手工创建任务调用 POST /tasks；编辑任务基础信息（标题/说明/优先级/可见范围）调用 PATCH /tasks/{id}；编辑计划时间调用 PATCH /tasks/{id}/schedule，两类编辑均需携带当前 version 作为 If-Match；已取消（CANCELLED）任务禁止再次编辑；"取消任务"前二次确认，确认后调用 DELETE /tasks/{id}（软删除，需 If-Match），成功后刷新总览与列表，任务状态呈现为 CANCELLED。
+    files: []
+    dependencies:
+      - T-CAL-02
+    estimated_tokens: 3000
+  - id: T-PROG-01
+    title: 总览指标与明细表
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: visualization
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-005、api-contract.md 5.5。
+      [编码] 在 src/views/user/ProgressView.vue 中实现：总任务/待开始/进行中/已完成/逾期五项指标与 DashboardOverview 字段一一对应；逾期数大于 0 时对应指标卡片展示危险态样式。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2000
+  - id: T-PROG-02
+    title: 批量操作
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: visualization
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-005、api-contract.md 5.5。
+      [编码] 在 src/views/user/ProgressView.vue 中实现：任务明细表支持多选（当前页选择）；"批量完成"调用 tasks:batch-complete，"批量删除"调用 tasks:batch-delete，均需携带 Idempotency-Key；操作后按 succeeded_ids/failed[] 分别提示成功与失败任务，并刷新列表与总览指标。
+    files: []
+    dependencies:
+      - T-PROG-01
+    estimated_tokens: 2500
+  - id: T-TASK-01
+    title: 任务详情操作闭环
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-005、api-contract.md 5.5。
+      [编码] 在 src/views/user/TaskDetailView.vue 中实现：PENDING 状态展示"开始任务"，调用 :start；非 DONE 状态展示"更新进度"（滑动条+实际分钟）、"标记完成"（可选填实际耗时）、"申请延期"（新开始/新结束/原因均必填）；"删除任务"二次确认后携带当前 version 调用删除接口，成功后返回日历页。
+    files: []
+    dependencies:
+      - T-CAL-03
+    estimated_tokens: 3000
+  - id: T-TASK-02
+    title: 操作轨迹展示
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-005、api-contract.md 5.5。
+      [编码] 在 src/views/user/TaskDetailView.vue 中实现：任务详情页展示只读的操作轨迹列表（调用 tasks/{id}/activities）；每条记录展示操作类型、操作者类型、变更前后字段摘要与操作时间；该列表不提供编辑入口，仅作只读展示。
+    files: []
+    dependencies:
+      - T-TASK-01
+    estimated_tokens: 2000
+  - id: T-REM-01
+    title: 提醒规则管理
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-007、api-contract.md 5.6。
+      [编码] 在 src/views/user/RemindersView.vue 中实现：新建提醒前先加载可选任务列表（create-options）与可用渠道（available-channels），且过滤掉 EMAIL 渠道；无可选任务时给出明确提示；创建/编辑要求至少选择一个可用渠道，否则阻止提交；创建提醒的请求体不包含 repeat_rule 字段。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2500
+  - id: T-REM-02
+    title: 站内通知与发送历史
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-007、api-contract.md 5.6。
+      [编码] 在 src/views/user/RemindersView.vue 中实现：未读通知可标记已读，标记后刷新列表状态；发送历史表格正确展示渠道、状态、尝试次数、失败原因、最后尝试时间，且过滤 EMAIL 渠道记录。
+    files: []
+    dependencies:
+      - T-REM-01
+    estimated_tokens: 2000
+  - id: T-REP-01
+    title: 报告生成与列表
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: visualization
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-008、api-contract.md 5.7。
+      [编码] 在 src/views/user/ReportsView.vue 中实现：周期仅提供 WEEKLY/MONTHLY 两个选项，不出现 CUSTOM；生成成功后提示受理的 report_id 并刷新列表。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2000
+  - id: T-REP-02
+    title: 报告详情
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: visualization
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-008、api-contract.md 5.7。
+      [编码] 在 src/views/user/ReportsView.vue 中实现：详情抽屉分区展示"事实指标"（完成率、完成任务数、逾期任务数、平均实际耗时）与"AI 文字总结"，并明确提示二者来源不同；summary_text 为空时展示"报告仍在生成"兜底文案。
+    files: []
+    dependencies:
+      - T-REP-01
+    estimated_tokens: 2000
+  - id: T-PROF-01
+    title: 资料与偏好
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.1/U-009、api-contract.md 5.8。
+      [编码] 在 src/views/user/ProfileView.vue 中实现：手机号/邮箱字段只读展示掩码值；工作偏好中的偏好渠道选项不包含 EMAIL；保存资料/偏好后使用后端返回值覆盖本地状态并提示成功。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2000
+  - id: T-ADM-01
+    title: 用户与权限（A-001）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.2/A-001、api-contract.md 5.9。
+      [编码] 在 src/views/admin/UsersView.vue 中实现：用户列表前端分页正确；创建用户、启停用户状态、组织增删改、授予/收回管理员范围、管理员降级均调用对应接口且成功后刷新列表；超级管理员转移要求填写目标管理员、当前密码、原因，成功后展示 previous_super_admin_id/new_super_admin_id/sessions_revoked/reauthentication_required；角色权限编辑与审计日志查询/导出功能可用。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 3500
+  - id: T-ADM-02
+    title: Agent 配置（A-002）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.2/A-002、api-contract.md 5.9。
+      [编码] 在 src/views/admin/AgentsView.vue 中实现：Agent 启停、Prompt 创建/新增版本/发布/回滚/测试、工具启停与超时/重试参数、全局策略发布均可正常调用并刷新。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 3500
+  - id: T-ADM-03
+    title: 全链路日志（A-003）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.2/A-003、api-contract.md 5.9。
+      [编码] 在 src/views/admin/TracesView.vue 中实现：按状态筛选 Run 列表；打开详情能看到事件回放；导出功能返回 ExportJob（异步受理语义，不假设立即产出文件）。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 3000
+  - id: T-ADM-04
+    title: 通知渠道配置（A-004）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.2/A-004、api-contract.md 5.9。
+      [编码] 在 src/views/admin/NotificationsView.vue 中实现：渠道与模板列表过滤 EMAIL；渠道密钥字段只写不回显；测试发送功能返回 delivery_status/failure_reason 并展示。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2500
+  - id: T-ADM-05
+    title: 效果评估（A-005）
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: visualization
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 2.2/A-005、api-contract.md 5.9。
+      [编码] 在 src/views/admin/MetricsView.vue 中实现：指标总览字段与 MetricsSummary 一致；切换 metric 后趋势图正确重新拉取并渲染；人工干预记录列表可正常分页查询。
+    files: []
+    dependencies:
+      - T-INF-01
+      - T-AUTH-01
+    estimated_tokens: 2500
+  - id: T-ACC-01
+    title: 通用验收清单
+    type: implementation
+    status: pending
+    scope: frontend
+    frontend_domain: management
+    module: flowpilot-frontend
+    description: |
+      [SDD] 参考 spec.md 第 12 章通用验收清单。
+      [编码] 覆盖所有任务的通用验收：契约零偏差；头部规则不遗漏（If-Match/Idempotency-Key）；错误提示不裸奔；写操作成功后本地状态以后端返回值为准整体替换；提交前至少执行 npm run typecheck 与 npm run build；涉及接口调用变更时执行 npm run test:api；涉及字段/边界规则变更时执行 npm run test:contract；文档同步。
+    files: []
+    dependencies:
+      - T-AUTH-01
+      - T-AUTH-02
+      - T-AUTH-03
+      - T-U001-01
+      - T-U001-02
+      - T-U001-03
+      - T-U001-04
+      - T-U001-05
+      - T-PLAN-01
+      - T-PLAN-02
+      - T-PLAN-03
+      - T-CAL-01
+      - T-CAL-02
+      - T-CAL-03
+      - T-PROG-01
+      - T-PROG-02
+      - T-TASK-01
+      - T-TASK-02
+      - T-REM-01
+      - T-REM-02
+      - T-REP-01
+      - T-REP-02
+      - T-PROF-01
+      - T-AUTH-04
+      - T-ADM-01
+      - T-ADM-02
+      - T-ADM-03
+      - T-ADM-04
+      - T-ADM-05
+    estimated_tokens: 3000

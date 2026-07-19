@@ -11,6 +11,20 @@
           <div class="route-preview__item"><span class="route-preview__dot"></span><span>预览计划</span></div>
           <div class="route-preview__item"><span class="route-preview__dot"></span><span>确认执行</span></div>
         </div>
+        <div class="login-intelligence" aria-label="智能日程编排示意">
+          <div class="login-intelligence__head">
+            <span>今日智能编排</span>
+            <span class="login-intelligence__status">ENGINE READY</span>
+          </div>
+          <div class="login-intelligence__body">
+            <div class="login-intelligence__date"><div><strong>AI</strong><span>TODAY</span></div></div>
+            <div class="login-intelligence__timeline">
+              <div class="login-intelligence__task">09:30 · 项目需求梳理</div>
+              <div class="login-intelligence__task is-ai">AI 已预留 90 分钟深度工作时间</div>
+              <div class="login-intelligence__task">16:00 · 计划确认与复盘</div>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="login-story__foot">时间优先 · 低噪音 · 每一步都有确认边界</div>
     </section>
@@ -20,14 +34,6 @@
         <div class="login-card__brand"><span class="brand-mark" aria-hidden="true"></span><span>FlowPilot</span></div>
         <h2>{{ cardTitle }}</h2>
         <p class="muted">{{ cardDescription }}</p>
-        <el-alert
-          v-if="tab === 'password'"
-          type="info"
-          :closable="false"
-          show-icon
-          title="测试账号：alice / admin / root，密码均为 123456"
-          style="margin-bottom:16px"
-        />
 
         <el-tabs v-model="tab" stretch>
           <el-tab-pane label="密码登录" name="password">
@@ -90,7 +96,7 @@
                 <img :src="WECHAT_QR_IMAGE" alt="微信扫码登录二维码" />
               </div>
               <p class="muted wechat-state">{{ wechatStatusText }}</p>
-              <el-input v-model="verifyCode" maxlength="6" placeholder="测试服务验证码：123456" aria-label="微信登录验证码" />
+              <el-input v-model="verifyCode" maxlength="6" placeholder="请输入公众号回复的 6 位验证码" aria-label="微信登录验证码" />
               <el-button
                 class="full"
                 type="primary"
@@ -136,7 +142,7 @@ const registerForm = ref({
 })
 const challenge = ref<WechatChallengeCreate | null>(null)
 const challengeState = ref<WechatChallengeState | null>(null)
-const verifyCode = ref('123456')
+const verifyCode = ref('')
 const creatingChallenge = ref(false)
 const challengeInitFailed = ref(false)
 let timer: number | undefined
@@ -151,10 +157,10 @@ const wechatStatusText = computed(() => {
   if (creatingChallenge.value) return '正在初始化扫码挑战…'
   if (challengeInitFailed.value) return '扫码挑战初始化失败，请重新尝试。'
   const status = challengeState.value?.status
-  if (status === 'SCANNED') return '已扫码，请完成验证。'
+  if (status === 'SCANNED') return '验证码已发送，请完成验证。'
   if (status === 'CONFIRMED') return '验证成功，正在进入工作区。'
   if (status === 'EXPIRED') return '本次扫码挑战已过期。'
-  return challenge.value ? '等待微信扫码。' : '正在准备扫码登录。'
+  return challenge.value ? '请在测试号聊天窗口发送“验证码”。' : '正在准备扫码登录。'
 })
 
 function redirect() {
